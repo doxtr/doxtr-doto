@@ -6,7 +6,12 @@ from typing import TYPE_CHECKING, Any
 
 import click
 
-from doxtr_doto.date_utils import format_work_length, parse_work_length
+from doxtr_doto.date_utils import (
+    format_signed_work_length,
+    format_work_length,
+    parse_signed_work_length,
+    parse_work_length,
+)
 
 if TYPE_CHECKING:
     from doxtr_doto.cli.main import DotoContext
@@ -42,6 +47,12 @@ if TYPE_CHECKING:
     type=float,
     help="Set the yearly holiday allowance in days (half-days allowed, e.g. 25 or 27.5).",
 )
+@click.option(
+    "--set-overtime-compensation",
+    "overtime_compensation",
+    metavar="LENGTH",
+    help="Set initial overtime/undertime balance (e.g. '+93.8h', '-4.5h', '0h').",
+)
 @click.pass_obj
 def config_cmd(
     ctx: DotoContext,
@@ -49,6 +60,7 @@ def config_cmd(
     day_length: str | None,
     week_length: str | None,
     holiday_allowance: float | None,
+    overtime_compensation: str | None,
 ) -> None:
     """Show or set current doto configuration.
 
@@ -75,8 +87,13 @@ def config_cmd(
     formatter = ctx.formatter
     config = ctx.config
 
-    if day_length is not None or week_length is not None or holiday_allowance is not None:
-        _apply_work_settings(ctx, day_length, week_length, holiday_allowance)
+    if (
+        day_length is not None
+        or week_length is not None
+        or holiday_allowance is not None
+        or overtime_compensation is not None
+    ):
+        _apply_work_settings(ctx, day_length, week_length, holiday_allowance, overtime_compensation)
         return
 
     state = ctx.global_store.load()
@@ -113,6 +130,8 @@ def config_cmd(
                 else "(derived from day length)"
             ),
             "holiday_allowance_days": state.holiday_allowance_days,
+            "overtime_compensation": format_signed_work_length(state.overtime_compensation_minutes),
+            "overtime_compensation_minutes": state.overtime_compensation_minutes,
         },
     }
 
@@ -127,6 +146,7 @@ def _apply_work_settings(
     day_length: str | None,
     week_length: str | None,
     holiday_allowance: float | None,
+    overtime_compensation: str | None = None,
 ) -> None:
     """Persist the ``--set-*`` work-clock settings to the global config file.
 
@@ -179,6 +199,16 @@ def _apply_work_settings(
             raise click.ClickException("Holiday allowance must not be negative.")
         state.holiday_allowance_days = float(holiday_allowance)
         changes.append(f"holiday allowance = {holiday_allowance:g} day(s)")
+
+    if overtime_compensation is not None:
+        try:
+            comp_minutes = parse_signed_work_length(overtime_compensation)
+        except (ValueError, TypeError) as exc:
+            raise click.ClickException(f"Invalid --set-overtime-compensation: {exc}") from exc
+        if comp_minutes is None:
+            comp_minutes = 0
+        state.overtime_compensation_minutes = comp_minutes
+        changes.append(f"initial overtime = {format_signed_work_length(comp_minutes)}")
 
     ctx.global_store.save(state)
     formatter.print_success("Updated work settings: " + "; ".join(changes) + ".")
@@ -236,3 +266,4 @@ def _print_config_table(formatter: OutputFormatter, config_data: dict[str, Any])
         formatter.print(f"  Working day:     {work['day_length']}")
         formatter.print(f"  Working week:    {work['week_length']}")
         formatter.print(f"  Holiday days:    {work['holiday_allowance_days']:g}")
+        formatter.print(f"  Overtime init:   {work['overtime_compensation']}")

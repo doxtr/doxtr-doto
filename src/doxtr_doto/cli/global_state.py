@@ -720,6 +720,19 @@ def next_leave_period(
     return None
 
 
+DEFAULT_OVERTIME_COMPENSATION_MINUTES: int = 0
+
+
+def _sanitize_signed_int(value: Any, default: int = 0) -> int:
+    """Parse an integer (including negative/zero), rejecting bools."""
+    if isinstance(value, bool) or value is None:
+        return default
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
 @dataclass
 class GlobalState:
     """Typed accessor for the global doto config file.
@@ -822,6 +835,9 @@ class GlobalState:
     #: A recorded ``holiday`` leave day draws this down; the report shows days
     #: taken vs. remaining. Defaults to :data:`DEFAULT_HOLIDAY_ALLOWANCE_DAYS`.
     holiday_allowance_days: float = DEFAULT_HOLIDAY_ALLOWANCE_DAYS
+    #: Initial overtime/undertime compensation in signed minutes carried over when
+    #: adopting doto (e.g. +5628 for +93.8h, -270 for -4.5h).
+    overtime_compensation_minutes: int = DEFAULT_OVERTIME_COMPENSATION_MINUTES
     #: Recorded leave days (holidays and sick days). Each entry credits its
     #: fraction of the day's expected working time so a leave day is not read
     #: as an overtime shortfall, and holidays are counted against the yearly
@@ -869,6 +885,7 @@ class GlobalState:
                     int(self.week_length_minutes) if self.week_length_minutes is not None else None
                 ),
                 "holiday_allowance_days": float(self.holiday_allowance_days),
+                "overtime_compensation_minutes": int(self.overtime_compensation_minutes),
                 "leave_days": [entry.to_dict() for entry in self.leave_days],
                 "last_prompt_date": self.last_prompt_date,
                 "tui_layout": self.tui_layout,
@@ -913,6 +930,7 @@ class GlobalState:
             "day_length_minutes",
             "week_length_minutes",
             "holiday_allowance_days",
+            "overtime_compensation_minutes",
             "leave_days",
             "last_prompt_date",
             "tui_layout",
@@ -946,6 +964,10 @@ class GlobalState:
             week_length_minutes=_sanitize_optional_positive_int(data.get("week_length_minutes")),
             holiday_allowance_days=_sanitize_non_negative_float(
                 data.get("holiday_allowance_days"), DEFAULT_HOLIDAY_ALLOWANCE_DAYS
+            ),
+            overtime_compensation_minutes=_sanitize_signed_int(
+                data.get("overtime_compensation_minutes"),
+                DEFAULT_OVERTIME_COMPENSATION_MINUTES,
             ),
             leave_days=[
                 LeaveEntry.from_dict(entry)

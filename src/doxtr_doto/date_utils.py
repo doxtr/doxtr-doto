@@ -879,3 +879,61 @@ def is_due_soon(value: DateLike, days: int = 7) -> bool:
     """
     d = DotoDate.parse_safe(value)
     return d.is_due_soon(days) if d else False
+
+
+def parse_signed_work_length(value: str | int | float | None) -> int | None:
+    """Parse a signed overtime/compensation duration into whole minutes.
+
+    Supports optional leading ``+`` or ``-`` signs as well as zero (``"0"``,
+    ``"0h"``, ``"0m"``), decimal hours (``"+93.8h"``, ``"-4.5h"``), and compact
+    ``HhMm`` forms (``"+93h48m"``, ``"-4h30m"``). Blank/``None`` returns ``None``.
+
+    Args:
+        value: Signed duration string, numeric hours (int/float), or ``None``/empty.
+
+    Returns:
+        Signed whole minutes, or ``None`` for ``None``/empty string.
+
+    Raises:
+        ValueError: If non-empty input cannot be parsed or is non-finite.
+        TypeError: If ``value`` is a ``bool`` or unsupported type.
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise TypeError(f"Signed work length must be a number or string, not bool: {value!r}")
+    if isinstance(value, (int, float)):
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError(f"Signed work length must be finite, got {value!r}.")
+        sign = -1 if value < 0 else 1
+        mins = _work_length_round(abs(float(value)) * 60.0)
+        return 0 if mins == 0 else sign * mins
+    if not isinstance(value, str):
+        raise TypeError(
+            f"Signed work length must be a number or string, not {type(value).__name__}"
+        )
+    text = value.strip()
+    if not text:
+        return None
+    sign = 1
+    if text[0] in {"+", "-"}:
+        sign = -1 if text[0] == "-" else 1
+        text = text[1:].strip()
+    if not text:
+        raise ValueError(f"Invalid signed work length {value!r}.")
+    mins = _parse_work_length_text(text)
+    return 0 if mins == 0 else sign * mins
+
+
+def format_signed_work_length(minutes: int | None) -> str:
+    """Format signed whole minutes as a compact round-tripping duration string.
+
+    ``0`` renders as ``"0h"``, positive as ``"+<HhMm>"`` (e.g. ``"+93h48m"``),
+    negative as ``"-<HhMm>"`` (e.g. ``"-4h30m"``), and ``None``/invalid as ``""``.
+    """
+    if minutes is None or isinstance(minutes, bool) or not isinstance(minutes, int):
+        return ""
+    if minutes == 0:
+        return "0h"
+    sign = "+" if minutes > 0 else "-"
+    return f"{sign}{format_work_length(abs(minutes))}"

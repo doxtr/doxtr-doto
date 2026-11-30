@@ -97,7 +97,7 @@ class TestResolvePaletteWithoutCore:
         real_import = builtins.__import__
 
         def fake_import(name, *args, **kwargs):
-            if name.startswith("doxtr_pdf_theme_core"):
+            if name.startswith(("doxtr_theme_core", "doxtr_pdf_theme_core")):
                 raise ImportError("simulated standalone build")
             return real_import(name, *args, **kwargs)
 
@@ -120,7 +120,7 @@ class TestMergedSemanticPaletteWithoutCore:
         real_import = builtins.__import__
 
         def fake_import(name, *args, **kwargs):
-            if name.startswith("doxtr_pdf_theme_core"):
+            if name.startswith(("doxtr_theme_core", "doxtr_pdf_theme_core")):
                 raise ImportError("simulated standalone build")
             return real_import(name, *args, **kwargs)
 

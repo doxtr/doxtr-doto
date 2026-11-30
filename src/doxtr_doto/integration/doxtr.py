@@ -77,6 +77,9 @@ def detect_doxtr_features(app: Sphinx) -> dict[str, bool]:
     return {
         # Correct extension name (uses underscore, not dot)
         "pdf_backend": "doxtr_pdf_theme_core" in app.extensions,
+        "theme_core": (
+            "doxtr_theme_core" in app.extensions or "doxtr_pdf_theme_core" in app.extensions
+        ),
         # Config registered by the extension
         "theme_config": hasattr(app.config, "doxtr_theme_defaults"),
         # Cross-references: not implemented in doxtr-pdf-theme-core
@@ -228,10 +231,13 @@ def _core_light_palette_defaults(
         keep the ``doto.sty`` defaults.
     """
     try:
-        from doxtr_pdf_theme_core.core_config import DOXTR_SEMANTIC_PALETTE
-        from doxtr_pdf_theme_core.utils import deep_update
+        from doxtr_theme_core import DOXTR_SEMANTIC_PALETTE, deep_update
     except ImportError:
-        return None
+        try:
+            from doxtr_pdf_theme_core.core_config import DOXTR_SEMANTIC_PALETTE
+            from doxtr_pdf_theme_core.utils import deep_update
+        except ImportError:
+            return None
 
     return copy.deepcopy(DOXTR_SEMANTIC_PALETTE), deep_update
 
@@ -323,9 +329,12 @@ def resolve_doto_palette_colors(app: Sphinx) -> dict[str, str]:
         return {}
 
     try:
-        from doxtr_pdf_theme_core.utils import resolve_color
+        from doxtr_theme_core import resolve_color
     except ImportError:
-        return {}
+        try:
+            from doxtr_pdf_theme_core.utils import resolve_color
+        except ImportError:
+            return {}
 
     page_bg = palette.get("page", "#FFFFFF")
 

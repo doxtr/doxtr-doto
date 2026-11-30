@@ -54,6 +54,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
+from typing import Any
 
 from doxtr_doto.sync.json_store import WorkLog
 from doxtr_doto.time_tracking import open_session_stop_bound, parse_timestamp
@@ -562,11 +563,13 @@ def expected_day_seconds(
 class OvertimePeriod:
     """Overtime / leave summary over an inclusive date range.
 
+    Both ``holiday`` and ``sick`` leave days count as worked time (crediting
+    ``fraction x expected_day_seconds`` via :attr:`leave_credit_seconds` /
+    :attr:`total_worked_seconds`), so approved leave never shows as missing time.
+
     Attributes:
-        worked_seconds: Net work-clock seconds actually worked in the period.
-        leave_credit_seconds: Seconds credited by leave days (each leave day
-            credits ``fraction x expected_day_seconds``) so a day off is not
-            read as a shortfall.
+        worked_seconds: Net work-clock interval seconds actually worked.
+        leave_credit_seconds: Seconds credited by holiday and sick leave days.
         expected_seconds: Total expected working seconds across the period's
             working days (work-week weekdays within the range).
         overtime_seconds: ``worked + leave_credit - expected`` (may be
@@ -586,6 +589,83 @@ class OvertimePeriod:
     holiday_days_taken: float = 0.0
     sick_days_taken: float = 0.0
     working_days: int = 0
+
+    @property
+    def total_worked_seconds(self) -> int:
+        """Return interval net seconds plus credited holiday and sick seconds."""
+        return self.worked_seconds + self.leave_credit_seconds
+
+
+@dataclass
+class OvertimeBalance:
+    """Cumulative overtime balance including configured initial compensation."""
+
+    start: date | None = None
+    end: date | None = None
+    worked_seconds: int = 0
+    leave_credit_seconds: int = 0
+    expected_seconds: int = 0
+    overtime_seconds: int = 0
+    compensation_seconds: int = 0
+    balance_seconds: int = 0
+
+    @property
+    def total_worked_seconds(self) -> int:
+        """Return cumulative interval net seconds plus credited leave seconds."""
+        return self.worked_seconds + self.leave_credit_seconds
+
+
+def normalize_leave_specs(leave: Any) -> list[LeaveSpec]:
+    """Convert raw ``LeaveEntry``/dict/``LeaveSpec`` entries into :class:`LeaveSpec`s."""
+    specs: list[LeaveSpec] = []
+    for entry in leave or []:
+        if isinstance(entry, LeaveSpec):
+            specs.append(entry)
+            continue
+        spec = LeaveSpec.from_entry(entry)
+        if spec is not None:
+            specs.append(spec)
+    return specs
+
+
+def leave_credit_for_range(
+    start: date,
+    end: date,
+    leave: list[LeaveSpec],
+    *,
+    day_length_minutes: int,
+    week_length_minutes: int | None,
+    workweek_days: list[int],
+) -> int:
+    """Return credited holiday + sick seconds on working days in ``[start, end]``."""
+    per_day = expected_day_seconds(day_length_minutes, week_length_minutes, workweek_days)
+    allowed = {d for d in workweek_days if 0 <= d <= 6}
+    credit = 0
+    for spec in leave:
+        if spec.day < start or spec.day > end:
+            continue
+        if spec.day.weekday() in allowed:
+            credit += int(round(per_day * spec.fraction))
+    return credit
+
+
+def leave_credit_for_day(
+    day: date,
+    leave: list[LeaveSpec],
+    *,
+    day_length_minutes: int,
+    week_length_minutes: int | None,
+    workweek_days: list[int],
+) -> int:
+    """Return credited holiday + sick seconds on a single calendar day."""
+    return leave_credit_for_range(
+        day,
+        day,
+        leave,
+        day_length_minutes=day_length_minutes,
+        week_length_minutes=week_length_minutes,
+        workweek_days=workweek_days,
+    )
 
 
 def compute_overtime(
@@ -630,16 +710,19 @@ def compute_overtime(
     expected = working_days * per_day
 
     worked = period.net_seconds
-    leave_credit = 0
+    leave_credit = leave_credit_for_range(
+        start,
+        end,
+        leave,
+        day_length_minutes=day_length_minutes,
+        week_length_minutes=week_length_minutes,
+        workweek_days=workweek_days,
+    )
     holiday_taken = 0.0
     sick_taken = 0.0
     for spec in leave:
         if spec.day < start or spec.day > end:
             continue
-        # Only credit leave against expectation on a working day (a holiday
-        # recorded on a weekend accrues no expectation to offset).
-        if spec.day.weekday() in allowed:
-            leave_credit += int(round(per_day * spec.fraction))
         if spec.kind == "sick":
             sick_taken += spec.fraction
         else:
@@ -653,6 +736,69 @@ def compute_overtime(
         holiday_days_taken=holiday_taken,
         sick_days_taken=sick_taken,
         working_days=working_days,
+    )
+
+
+def compute_total_overtime_balance(
+    worklogs: list[WorkLog],
+    specs: list[BreakSpec],
+    now: datetime,
+    *,
+    day_length_minutes: int,
+    week_length_minutes: int | None,
+    workweek_days: list[int],
+    leave: list[LeaveSpec],
+    overtime_compensation_minutes: int = 0,
+    end: date | None = None,
+) -> OvertimeBalance:
+    """Compute cumulative overtime from first recorded activity through ``end`` + initial balance."""
+    from doxtr_doto.time_tracking import parse_timestamp
+
+    anchor_end = end if end is not None else now.date()
+    comp_seconds = int(overtime_compensation_minutes) * 60
+    candidate_dates: list[date] = []
+    for log in worklogs:
+        raw = log.get("started_at")
+        if not raw:
+            continue
+        try:
+            d = parse_timestamp(str(raw)).date()
+        except (ValueError, TypeError):
+            continue
+        if d <= anchor_end:
+            candidate_dates.append(d)
+    for spec in leave:
+        if spec.day <= anchor_end:
+            candidate_dates.append(spec.day)
+
+    if not candidate_dates:
+        return OvertimeBalance(
+            start=None,
+            end=anchor_end,
+            compensation_seconds=comp_seconds,
+            balance_seconds=comp_seconds,
+        )
+
+    start = min(candidate_dates)
+    period = compute_period(worklogs, start, anchor_end, specs, now)
+    tracked = compute_overtime(
+        period,
+        start,
+        anchor_end,
+        day_length_minutes=day_length_minutes,
+        week_length_minutes=week_length_minutes,
+        workweek_days=workweek_days,
+        leave=leave,
+    )
+    return OvertimeBalance(
+        start=start,
+        end=anchor_end,
+        worked_seconds=tracked.worked_seconds,
+        leave_credit_seconds=tracked.leave_credit_seconds,
+        expected_seconds=tracked.expected_seconds,
+        overtime_seconds=tracked.overtime_seconds,
+        compensation_seconds=comp_seconds,
+        balance_seconds=tracked.overtime_seconds + comp_seconds,
     )
 
 

@@ -94,6 +94,7 @@ class TestGlobalState:
             "day_length_minutes",
             "week_length_minutes",
             "holiday_allowance_days",
+            "overtime_compensation_minutes",
             "leave_days",
             "last_prompt_date",
             "tui_layout",
@@ -116,6 +117,7 @@ class TestGlobalState:
         assert data["day_length_minutes"] == 8 * 60
         assert data["week_length_minutes"] is None
         assert data["holiday_allowance_days"] == 25.0
+        assert data["overtime_compensation_minutes"] == 0
         assert data["leave_days"] == []
 
     def test_from_dict_full(self):

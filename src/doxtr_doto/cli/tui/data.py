@@ -212,6 +212,16 @@ def live_counters(ctx: DotoContext, now: datetime | None = None) -> tuple[int, b
     state = ctx.global_store.load()
 
     work_today = work_elapsed_today(state.work_clock.worklogs, moment)
+    if state.leave_days:
+        from doxtr_doto.work_report import leave_credit_for_day, normalize_leave_specs
+
+        work_today += leave_credit_for_day(
+            moment.date(),
+            normalize_leave_specs(state.leave_days),
+            day_length_minutes=state.day_length_minutes,
+            week_length_minutes=state.week_length_minutes,
+            workweek_days=list(state.workweek_days),
+        )
     work_running = has_open_session(state.work_clock.worklogs)
     work_session_seconds = live_focus_elapsed(state.work_clock.worklogs, now=moment)
 

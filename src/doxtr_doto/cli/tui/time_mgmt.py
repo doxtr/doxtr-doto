@@ -400,6 +400,27 @@ def format_holiday_allowance_field(days: float) -> str:
     return f"{days:g}"
 
 
+def parse_overtime_compensation_field(text: str) -> int:
+    """Parse initial overtime/undertime balance input into signed whole minutes."""
+    from doxtr_doto.date_utils import parse_signed_work_length
+
+    raw = text.strip()
+    if not raw:
+        return 0
+    try:
+        minutes = parse_signed_work_length(raw)
+    except (ValueError, TypeError) as exc:
+        raise ValueError(f"Initial overtime balance: {exc}") from exc
+    return 0 if minutes is None else minutes
+
+
+def format_overtime_compensation_field(minutes: int) -> str:
+    """Render signed overtime compensation minutes for an editor Input."""
+    from doxtr_doto.date_utils import format_signed_work_length
+
+    return format_signed_work_length(minutes) or "0h"
+
+
 #: Leave kinds accepted by the TUI leave configurator, in cycle order. Kept in
 #: sync with :data:`doxtr_doto.cli.global_state.LEAVE_KINDS` but imported
 #: lazily inside the screen to avoid a module-load dependency.
@@ -560,33 +581,41 @@ def build_week_day_distribution(
     anchor: date,
     specs: list[Any],
     now: datetime,
+    *,
+    leave: list[Any] | None = None,
+    day_length_minutes: int | None = None,
+    week_length_minutes: int | None = None,
+    workweek_days: list[int] | None = None,
 ) -> list[tuple[str, int]]:
-    """Return per-weekday net work seconds for the week containing ``anchor``.
-
-    This is the "day work length distribution per week" chart data: one row
-    per weekday (Mon..Sun) whose value is that day's *net* work length (gross
-    minus auto-deducted breaks), reusing
-    :func:`doxtr_doto.work_report.compute_day` so the net figures match the
-    CLI report. Pure (no Textual, no I/O) so it is directly unit-testable.
-
-    Args:
-        worklogs: The global work clock's worklog intervals.
-        anchor: Any day inside the target week (the ISO Mon-Sun week is used).
-        specs: Normalized :class:`doxtr_doto.work_report.BreakSpec` list.
-        now: Reference "now" for open intervals.
-
-    Returns:
-        Seven ``(weekday_label, net_seconds)`` rows, Monday first.
-    """
-    from doxtr_doto.work_report import compute_day, week_range
+    """Return per-weekday net work seconds (including leave credit) for ``anchor``'s week."""
+    from doxtr_doto.cli.global_state import DEFAULT_WORKWEEK_DAYS
+    from doxtr_doto.work_report import (
+        compute_day,
+        leave_credit_for_day,
+        normalize_leave_specs,
+        week_range,
+    )
 
     start, _end = week_range(anchor)
     labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    leave_specs = normalize_leave_specs(leave)
+    effective_days = (
+        list(workweek_days) if workweek_days is not None else list(DEFAULT_WORKWEEK_DAYS)
+    )
     rows: list[tuple[str, int]] = []
     for offset, label in enumerate(labels):
         day = start + timedelta(days=offset)
         work = compute_day(worklogs, day, specs, now)
-        rows.append((label, work.net_seconds))
+        net = work.net_seconds
+        if leave_specs and day_length_minutes is not None:
+            net += leave_credit_for_day(
+                day,
+                leave_specs,
+                day_length_minutes=day_length_minutes,
+                week_length_minutes=week_length_minutes,
+                workweek_days=effective_days,
+            )
+        rows.append((label, net))
     return rows
 
 
@@ -772,6 +801,7 @@ class BreaksConfigResult:
     day_length_minutes: int = DEFAULT_DAY_LENGTH_MINUTES
     week_length_minutes: int | None = None
     holiday_allowance_days: float = DEFAULT_HOLIDAY_ALLOWANCE_DAYS
+    overtime_compensation_minutes: int = 0
 
 
 class BreaksConfigScreen(ModalScreen["BreaksConfigResult | None"]):
@@ -816,6 +846,7 @@ class BreaksConfigScreen(ModalScreen["BreaksConfigResult | None"]):
         day_length_minutes: int = DEFAULT_DAY_LENGTH_MINUTES,
         week_length_minutes: int | None = None,
         holiday_allowance_days: float = DEFAULT_HOLIDAY_ALLOWANCE_DAYS,
+        overtime_compensation_minutes: int = 0,
     ) -> None:
         """Initialize with the current breaks, work week, and work lengths.
 
@@ -828,6 +859,7 @@ class BreaksConfigScreen(ModalScreen["BreaksConfigResult | None"]):
             week_length_minutes: Current weekly target (minutes), or None to
                 derive it from the day length.
             holiday_allowance_days: Current yearly holiday allowance (days).
+            overtime_compensation_minutes: Initial signed overtime balance (min).
         """
         super().__init__()
         self._breaks = breaks
@@ -837,6 +869,7 @@ class BreaksConfigScreen(ModalScreen["BreaksConfigResult | None"]):
         self._day_length_minutes = day_length_minutes
         self._week_length_minutes = week_length_minutes
         self._holiday_allowance_days = holiday_allowance_days
+        self._overtime_compensation_minutes = overtime_compensation_minutes
 
     def compose(self) -> ComposeResult:
         """Build the breaks + work-week + work-length editor modal.
@@ -882,6 +915,14 @@ class BreaksConfigScreen(ModalScreen["BreaksConfigResult | None"]):
                 value=format_holiday_allowance_field(self._holiday_allowance_days),
                 id="breaks-holiday",
             )
+            yield Label(
+                "Initial overtime balance (e.g. +93.8h, -4.5h, 0h):",
+                id="breaks-overtime-comp-label",
+            )
+            yield Input(
+                value=format_overtime_compensation_field(self._overtime_compensation_minutes),
+                id="breaks-overtime-comp",
+            )
             yield Label("", id="breaks-error")
             with Horizontal(id="breaks-bottom"):
                 yield Button("Save", variant="primary", id="breaks-save")
@@ -905,6 +946,7 @@ class BreaksConfigScreen(ModalScreen["BreaksConfigResult | None"]):
         day_raw = self.query_one("#breaks-day-length", Input).value
         week_raw = self.query_one("#breaks-week-length", Input).value
         holiday_raw = self.query_one("#breaks-holiday", Input).value
+        overtime_comp_raw = self.query_one("#breaks-overtime-comp", Input).value
         try:
             breaks = parse_breaks_text(text)
             workweek_days = parse_workweek_text(workweek_raw)
@@ -913,6 +955,7 @@ class BreaksConfigScreen(ModalScreen["BreaksConfigResult | None"]):
                 raise ValueError("Working day length is required.")
             week_length = parse_work_length_field(week_raw, "Working week length")
             holiday_allowance = parse_holiday_allowance_field(holiday_raw)
+            overtime_comp = parse_overtime_compensation_field(overtime_comp_raw)
         except ValueError as exc:
             self.query_one("#breaks-error", Label).update(f"[red]{exc}[/red]")
             return
@@ -923,6 +966,7 @@ class BreaksConfigScreen(ModalScreen["BreaksConfigResult | None"]):
                 day_length_minutes=day_length,
                 week_length_minutes=week_length,
                 holiday_allowance_days=holiday_allowance,
+                overtime_compensation_minutes=overtime_comp,
             )
         )
 
@@ -1951,7 +1995,12 @@ class WorkStatsScreen(_GranularityStatsScreen):
     def _refresh(self) -> None:
         """Recompute and re-render the statistics for the current state."""
         from doxtr_doto.cli.global_state import leave_days_in_range
-        from doxtr_doto.work_report import LeaveSpec, compute_overtime, compute_period
+        from doxtr_doto.work_report import (
+            LeaveSpec,
+            compute_overtime,
+            compute_period,
+            compute_total_overtime_balance,
+        )
 
         state = self.ctx.global_store.load()
         worklogs = state.work_clock.worklogs
@@ -1959,7 +2008,6 @@ class WorkStatsScreen(_GranularityStatsScreen):
         now = datetime.now().astimezone()
         start, end = anchor_range_for(self.granularity, self.anchor)
         period = compute_period(worklogs, start, end, specs, now)
-        chart_rows = self._chart_rows(worklogs, specs, now, start, end)
 
         # Overtime + leave for the same period, reusing the shared math so the
         # figures agree with ``doto report`` and the summary panel.
@@ -1969,6 +2017,17 @@ class WorkStatsScreen(_GranularityStatsScreen):
             spec = LeaveSpec.from_entry(entry)
             if spec is not None:
                 leave_specs.append(spec)
+        chart_rows = self._chart_rows(
+            worklogs,
+            specs,
+            now,
+            start,
+            end,
+            leave=leave_specs,
+            day_length_minutes=state.day_length_minutes,
+            week_length_minutes=state.week_length_minutes,
+            workweek_days=list(state.workweek_days),
+        )
         overtime = compute_overtime(
             period,
             start,
@@ -1977,6 +2036,16 @@ class WorkStatsScreen(_GranularityStatsScreen):
             week_length_minutes=state.week_length_minutes,
             workweek_days=list(state.workweek_days),
             leave=leave_specs,
+        )
+        balance = compute_total_overtime_balance(
+            worklogs,
+            specs,
+            now,
+            day_length_minutes=state.day_length_minutes,
+            week_length_minutes=state.week_length_minutes,
+            workweek_days=list(state.workweek_days),
+            leave=leave_specs,
+            overtime_compensation_minutes=state.overtime_compensation_minutes,
         )
         leave_rows = [
             (entry.date, entry.kind, entry.fraction, entry.note) for entry in leave_entries
@@ -1990,13 +2059,15 @@ class WorkStatsScreen(_GranularityStatsScreen):
                 self.granularity,
                 period.gross_seconds,
                 period.recorded_break_seconds,
-                period.net_seconds,
+                overtime.total_worked_seconds,
                 chart_rows,
                 overtime_seconds=overtime.overtime_seconds,
                 expected_seconds=overtime.expected_seconds,
                 holiday_days=overtime.holiday_days_taken,
                 sick_days=overtime.sick_days_taken,
                 leave_rows=leave_rows,
+                compensation_seconds=balance.compensation_seconds,
+                balance_seconds=balance.balance_seconds,
             )
         )
 
@@ -2007,37 +2078,77 @@ class WorkStatsScreen(_GranularityStatsScreen):
         now: datetime,
         start: date,
         end: date,
+        *,
+        leave: list[Any] | None = None,
+        day_length_minutes: int | None = None,
+        week_length_minutes: int | None = None,
+        workweek_days: list[int] | None = None,
     ) -> list[tuple[str, int]]:
         """Return the ``(label, net_seconds)`` rows for the current chart.
 
         For the ``week`` granularity this is the per-weekday net distribution
         (the brief's "day work length distribution per week"); for ``day`` it
         is the single day; for ``month``/``year`` it is each day/month in the
-        period.
+        period. Includes credited holiday and sick time when configured.
 
         Raises:
             ValueError: On an unknown granularity, so a future
                 :data:`STATS_GRANULARITIES` addition fails fast instead of
                 silently mis-rendering.
         """
-        from doxtr_doto.work_report import compute_period, days_in_range, month_range
+        from doxtr_doto.cli.global_state import DEFAULT_WORKWEEK_DAYS
+        from doxtr_doto.work_report import (
+            compute_period,
+            days_in_range,
+            leave_credit_for_day,
+            leave_credit_for_range,
+            month_range,
+            normalize_leave_specs,
+        )
 
+        leave_specs = normalize_leave_specs(leave)
+        effective_days = (
+            list(workweek_days) if workweek_days is not None else list(DEFAULT_WORKWEEK_DAYS)
+        )
         if self.granularity == "week":
-            return build_week_day_distribution(worklogs, self.anchor, specs, now)
+            return build_week_day_distribution(
+                worklogs,
+                self.anchor,
+                specs,
+                now,
+                leave=leave_specs if day_length_minutes is not None else None,
+                day_length_minutes=day_length_minutes,
+                week_length_minutes=week_length_minutes,
+                workweek_days=effective_days,
+            )
         if self.granularity == "year":
             rows: list[tuple[str, int]] = []
             for month_index in range(1, 13):
                 month_start, month_end = month_range(date(self.anchor.year, month_index, 1))
                 net = compute_period(worklogs, month_start, month_end, specs, now).net_seconds
+                if leave_specs and day_length_minutes is not None:
+                    net += leave_credit_for_range(
+                        month_start,
+                        month_end,
+                        leave_specs,
+                        day_length_minutes=day_length_minutes,
+                        week_length_minutes=week_length_minutes,
+                        workweek_days=effective_days,
+                    )
                 rows.append((calendar.month_abbr[month_index], net))
             return rows
         if self.granularity in ("day", "month"):
-            # A bar per calendar day in the range; one compute_period per day
-            # keeps the net figure identical to the per-day computation while
-            # reusing the shared aggregation helper.
             day_rows: list[tuple[str, int]] = []
             for day in days_in_range(start, end):
                 net = compute_period(worklogs, day, day, specs, now).net_seconds
+                if leave_specs and day_length_minutes is not None:
+                    net += leave_credit_for_day(
+                        day,
+                        leave_specs,
+                        day_length_minutes=day_length_minutes,
+                        week_length_minutes=week_length_minutes,
+                        workweek_days=effective_days,
+                    )
                 day_rows.append((day.strftime("%d"), net))
             return day_rows
         raise ValueError(f"Unknown granularity {self.granularity!r}.")
@@ -2056,37 +2167,10 @@ class WorkStatsScreen(_GranularityStatsScreen):
         holiday_days: float = 0.0,
         sick_days: float = 0.0,
         leave_rows: list[tuple[str, str, float, str]] | None = None,
+        compensation_seconds: int = 0,
+        balance_seconds: int | None = None,
     ) -> str:
-        """Return the statistics body markup (numbers + text bar chart + leave).
-
-        Args:
-            granularity: The active granularity (drives the chart heading).
-            gross_seconds: Period gross work seconds.
-            recorded_break_seconds: Period recorded break (clock-out gap)
-                seconds. These are informational: recorded breaks fall outside
-                clocked intervals and are already excluded from gross, so they
-                are *not* subtracted to reach ``net_seconds``.
-            net_seconds: Period net work seconds.
-            chart_rows: The ``(label, net_seconds)`` bar rows.
-            overtime_seconds: Signed overtime for the period (worked + leave
-                credit - expected), or None to omit the overtime line.
-            expected_seconds: Expected working seconds for the period, shown
-                alongside overtime when provided.
-            holiday_days: Holiday days taken in the period.
-            sick_days: Sick days taken in the period.
-            leave_rows: Per-day leave entries in the period as
-                ``(date, kind, fraction, note)`` tuples, listed under a
-                "Leave" heading. Defaults to none.
-
-        Returns:
-            Textual markup for the body (numbers block + ASCII bar chart +
-            optional overtime/leave block).
-
-        Raises:
-            ValueError: On an unknown granularity, so a future
-                :data:`STATS_GRANULARITIES` addition fails fast instead of
-                silently mis-rendering.
-        """
+        """Return the statistics body markup (numbers + text bar chart + leave)."""
         numbers = (
             f"Gross {format_duration(gross_seconds)}   "
             f"Breaks {format_duration(recorded_break_seconds)}   "
@@ -2111,6 +2195,8 @@ class WorkStatsScreen(_GranularityStatsScreen):
             holiday_days=holiday_days,
             sick_days=sick_days,
             leave_rows=leave_rows or [],
+            compensation_seconds=compensation_seconds,
+            balance_seconds=balance_seconds,
         )
         if leave_block:
             body += "\n\n" + leave_block
@@ -2140,28 +2226,14 @@ class WorkStatsScreen(_GranularityStatsScreen):
         holiday_days: float,
         sick_days: float,
         leave_rows: list[tuple[str, str, float, str]],
+        compensation_seconds: int = 0,
+        balance_seconds: int | None = None,
     ) -> str:
-        """Return the overtime + leave block markup for the stats pop-up.
-
-        Shows the period's overtime/shortfall (signed, against the expected
-        working time) and lists the recorded holidays / sick days in the
-        period. Returns an empty string when there is nothing to show (no
-        expectation accrued and no leave), so the block is omitted. Its own
-        overridable seam, separate from the numbers/chart rendering.
-
-        Args:
-            overtime_seconds: Signed overtime, or None to omit the line.
-            expected_seconds: Expected working seconds (shown with overtime).
-            holiday_days: Holiday days taken in the period.
-            sick_days: Sick days taken in the period.
-            leave_rows: Per-day leave entries ``(date, kind, fraction, note)``.
-
-        Returns:
-            Textual markup, or an empty string when there is nothing to show.
-        """
+        """Return the overtime + leave block markup for the stats pop-up."""
         has_overtime = overtime_seconds is not None and expected_seconds
         has_leave = bool(leave_rows) or holiday_days or sick_days
-        if not has_overtime and not has_leave:
+        has_comp = compensation_seconds != 0
+        if not has_overtime and not has_leave and not has_comp:
             return ""
         lines: list[str] = ["[b]Overtime & leave[/b]"]
         if has_overtime:
@@ -2170,6 +2242,12 @@ class WorkStatsScreen(_GranularityStatsScreen):
             lines.append(
                 f"  Expected {format_duration(expected_seconds)}   "
                 f"[{ot_style}]Overtime {cls._format_signed_duration(overtime_seconds)}[/{ot_style}]"
+            )
+        if has_comp and balance_seconds is not None:
+            bal_style = "green" if balance_seconds >= 0 else "yellow"
+            lines.append(
+                f"  Initial {cls._format_signed_duration(compensation_seconds)}   "
+                f"[{bal_style}]Balance {cls._format_signed_duration(balance_seconds)}[/{bal_style}]"
             )
         if holiday_days or sick_days:
             lines.append(

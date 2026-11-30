@@ -4011,6 +4011,8 @@ class TimeView(AltLayoutView):
         now: _datetime | None = None,
         leave: list[Any] | None = None,
         day_length_minutes: int = 8 * 60,
+        week_length_minutes: int | None = None,
+        workweek_days: list[int] | None = None,
     ) -> None:
         """Rebuild the view from the global work clock's intervals.
 
@@ -4032,14 +4034,21 @@ class TimeView(AltLayoutView):
             leave: Recorded leave entries (``LeaveEntry``-like) to visualize.
                 Entries with an unparseable date are skipped.
             day_length_minutes: Expected working-day length in minutes, used
-                to flag overly long sessions inline.
+                to flag overly long sessions inline and credit leave days.
+            week_length_minutes: Optional weekly target in minutes.
+            workweek_days: Weekday numbers considered working days.
         """
         from doxtr_doto.time_tracking import (
             find_long_sessions,
             open_session,
             parse_timestamp,
         )
-        from doxtr_doto.work_report import BreakSpec, compute_day
+        from doxtr_doto.work_report import (
+            BreakSpec,
+            compute_day,
+            leave_credit_for_day,
+            normalize_leave_specs,
+        )
 
         moment = now if now is not None else _datetime.now().astimezone()
         open_log = open_session(worklogs)
@@ -4099,18 +4108,36 @@ class TimeView(AltLayoutView):
         previous = self.selected_day()
         self.days = sorted(by_day.keys(), reverse=True)
         self._day_rows = {d.isoformat(): rows for d, rows in by_day.items()}
+        leave_specs = normalize_leave_specs(leave)
+        effective_days = (
+            list(workweek_days) if workweek_days is not None else list(DEFAULT_WORKWEEK_DAYS)
+        )
         self._day_leave = leave_by_day
+        self._day_leave_credit: dict[str, int] = {}
         self._day_work = {}
         gross_total = brk_total = net_total = 0
         for day in self.days:
+            iso = day.isoformat()
             work = compute_day(worklogs, day, specs, moment)
-            self._day_work[day.isoformat()] = work
+            credit = (
+                leave_credit_for_day(
+                    day,
+                    leave_specs,
+                    day_length_minutes=day_length_minutes,
+                    week_length_minutes=week_length_minutes,
+                    workweek_days=effective_days,
+                )
+                if leave_specs
+                else 0
+            )
+            self._day_work[iso] = work
+            self._day_leave_credit[iso] = credit
             gross_total += work.gross_seconds
             # Surface the real recorded break time (clock-out gaps the user
             # actually took) rather than any nominal auto-deduction, so the
             # time view reflects breaks that happened at any time of day.
             brk_total += work.recorded_break_seconds
-            net_total += work.net_seconds
+            net_total += work.net_seconds + credit
         self._totals = (gross_total, brk_total, net_total)
 
         if previous is not None and previous in self.days:
@@ -4126,6 +4153,7 @@ class TimeView(AltLayoutView):
                 self._totals,
                 self.cursor,
                 self._day_leave,
+                day_leave_credit=self._day_leave_credit,
                 open_started_at=self._open_started_at,
                 long_session_count=self._long_session_count,
             )
@@ -4176,6 +4204,7 @@ class TimeView(AltLayoutView):
                 self._totals,
                 self.cursor,
                 self._day_leave,
+                day_leave_credit=getattr(self, "_day_leave_credit", None),
                 open_started_at=self._open_started_at,
                 long_session_count=self._long_session_count,
             )
@@ -4206,6 +4235,7 @@ class TimeView(AltLayoutView):
                 self._totals,
                 self.cursor,
                 self._day_leave,
+                day_leave_credit=getattr(self, "_day_leave_credit", None),
                 open_started_at=self._open_started_at,
                 long_session_count=self._long_session_count,
             )
@@ -4317,6 +4347,7 @@ class TimeView(AltLayoutView):
         day_leave: dict[str, list[tuple[str, float, str]]] | None = None,
         open_started_at: str | None = None,
         long_session_count: int = 0,
+        day_leave_credit: dict[str, int] | None = None,
     ) -> str:
         """Return the whole time-view markup (header + per-day blocks).
 
@@ -4332,11 +4363,13 @@ class TimeView(AltLayoutView):
             open_started_at: ISO start timestamp of the currently open work
                 clock session, if any.
             long_session_count: Number of flagged overly long sessions.
+            day_leave_credit: Optional map of ISO date -> leave credit seconds.
 
         Returns:
             Textual markup for the view (an empty-state line when no days).
         """
         leave_map = day_leave or {}
+        credit_map = day_leave_credit or {}
         header = cls.format_header(
             totals,
             open_started_at=open_started_at,
@@ -4354,6 +4387,7 @@ class TimeView(AltLayoutView):
                     day_work.get(iso),
                     index == cursor,
                     leave_map.get(iso, []),
+                    leave_credit_seconds=credit_map.get(iso, 0),
                 )
             )
         return "\n".join(blocks)
@@ -4395,6 +4429,7 @@ class TimeView(AltLayoutView):
         work: Any,
         highlighted: bool,
         leave: list[tuple[str, float, str]] | None = None,
+        leave_credit_seconds: int = 0,
     ) -> str:
         """Return one worked day's block markup.
 
@@ -4405,6 +4440,7 @@ class TimeView(AltLayoutView):
             highlighted: Whether this day is under the cursor.
             leave: The day's leave markers (``(kind, fraction, note)`` tuples);
                 defaults to none.
+            leave_credit_seconds: Credited leave seconds for this day.
 
         Returns:
             Textual markup for the day block (header, intervals, leave markers,
@@ -4425,12 +4461,18 @@ class TimeView(AltLayoutView):
             # excluded from gross and are NOT subtracted to reach net (net is
             # reduced only by opt-in auto-deductions). So Gross - Breaks need
             # not equal Net; the three figures are independent.
+            net_total = work.net_seconds + leave_credit_seconds
+            credit_note = (
+                f" (+{format_duration(leave_credit_seconds)} leave)"
+                if leave_credit_seconds > 0
+                else ""
+            )
             lines.append(
                 "  "
                 + styled(
                     f"Gross {format_duration(work.gross_seconds)}   "
                     f"Breaks {format_duration(work.recorded_break_seconds)}   "
-                    f"Net {format_duration(work.net_seconds)}",
+                    f"Net {format_duration(net_total)}{credit_note}",
                     "dim",
                 )
             )
@@ -4482,14 +4524,17 @@ def workweek_net_seconds(
     specs: list[Any],
     now: _datetime,
     workweek_days: list[int],
+    *,
+    leave: list[Any] | None = None,
+    day_length_minutes: int | None = None,
+    week_length_minutes: int | None = None,
 ) -> int:
-    """Return the net work seconds for the current work week.
+    """Return the net work seconds for the current work week (including leave credit).
 
     Sums the net seconds of each worked day in the ISO week containing
     ``now`` whose weekday (``DayWork.day.weekday()``) is in ``workweek_days``.
-    Reuses :func:`doxtr_doto.work_report.compute_period` over
-    :func:`~doxtr_doto.work_report.week_range` so the break/net math matches
-    the rest of the app (no re-implementation). Pure (no Textual, no I/O).
+    When ``day_length_minutes`` and ``leave`` are supplied, holiday and sick
+    days in ``workweek_days`` also credit their working-day seconds.
 
     Args:
         worklogs: The global work clock's worklog intervals.
@@ -4497,16 +4542,33 @@ def workweek_net_seconds(
         now: Reference "now"; its local date anchors the week.
         workweek_days: Weekday numbers (Monday=0 .. Sunday=6) that count as
             the work week.
+        leave: Optional leave entries to credit into worked time.
+        day_length_minutes: Working-day length in minutes for leave credit.
+        week_length_minutes: Optional weekly target in minutes.
 
     Returns:
         The summed net seconds across the matching days of the current week.
     """
-    from doxtr_doto.work_report import compute_period
+    from doxtr_doto.work_report import (
+        compute_period,
+        leave_credit_for_range,
+        normalize_leave_specs,
+    )
 
     allowed = {d for d in workweek_days if 0 <= d <= 6}
     start, end = week_range(now.date())
     period = compute_period(worklogs, start, end, specs, now)
-    return sum(day.net_seconds for day in period.days if day.day.weekday() in allowed)
+    net = sum(day.net_seconds for day in period.days if day.day.weekday() in allowed)
+    if leave and day_length_minutes is not None:
+        net += leave_credit_for_range(
+            start,
+            end,
+            normalize_leave_specs(leave),
+            day_length_minutes=day_length_minutes,
+            week_length_minutes=week_length_minutes,
+            workweek_days=list(workweek_days),
+        )
+    return net
 
 
 class WorkTimeSummary(Static):
@@ -4570,6 +4632,7 @@ class WorkTimeSummary(Static):
         week_length_minutes: int | None = None,
         holiday_allowance_days: float | None = None,
         leave: list[Any] | None = None,
+        overtime_compensation_minutes: int = 0,
     ) -> None:
         """Recompute the week/month/year summaries and re-render the panel.
 
@@ -4595,13 +4658,15 @@ class WorkTimeSummary(Static):
                 holidays block). When None the holidays block is omitted.
             leave: Recorded leave entries (``LeaveEntry``-like) for the
                 overtime/holiday computation. Unparseable entries are skipped.
+            overtime_compensation_minutes: Initial signed overtime balance.
         """
         from doxtr_doto.work_report import (
             BreakSpec,
-            LeaveSpec,
             compute_overtime,
             compute_period,
+            compute_total_overtime_balance,
             holiday_days_used,
+            normalize_leave_specs,
             week_range,
         )
 
@@ -4613,17 +4678,29 @@ class WorkTimeSummary(Static):
                 specs.append(BreakSpec.from_config(cfg))
             except (ValueError, TypeError):
                 continue
-        data = self.summary_data(worklogs, specs, moment)
-        workweek_net = workweek_net_seconds(worklogs, specs, moment, days)
+        leave_specs = normalize_leave_specs(leave)
+        data = self.summary_data(
+            worklogs,
+            specs,
+            moment,
+            leave=leave_specs if day_length_minutes is not None else None,
+            day_length_minutes=day_length_minutes,
+            week_length_minutes=week_length_minutes,
+            workweek_days=days,
+        )
+        workweek_net = workweek_net_seconds(
+            worklogs,
+            specs,
+            moment,
+            days,
+            leave=leave_specs if day_length_minutes is not None else None,
+            day_length_minutes=day_length_minutes,
+            week_length_minutes=week_length_minutes,
+        )
 
         overtime_markup: str | None = None
         holiday_markup: str | None = None
         if day_length_minutes is not None:
-            leave_specs: list[Any] = []
-            for entry in leave or []:
-                spec = LeaveSpec.from_entry(entry)
-                if spec is not None:
-                    leave_specs.append(spec)
             start, end = week_range(moment.date())
             week_period = compute_period(worklogs, start, end, specs, moment)
             overtime = compute_overtime(
@@ -4635,7 +4712,17 @@ class WorkTimeSummary(Static):
                 workweek_days=days,
                 leave=leave_specs,
             )
-            overtime_markup = self.format_overtime(overtime)
+            balance = compute_total_overtime_balance(
+                worklogs,
+                specs,
+                moment,
+                day_length_minutes=day_length_minutes,
+                week_length_minutes=week_length_minutes,
+                workweek_days=days,
+                leave=leave_specs,
+                overtime_compensation_minutes=overtime_compensation_minutes,
+            )
+            overtime_markup = self.format_overtime(overtime, balance=balance)
             if holiday_allowance_days is not None:
                 used = holiday_days_used(leave_specs, moment.year)
                 holiday_markup = self.format_holidays(
@@ -4661,40 +4748,63 @@ class WorkTimeSummary(Static):
         worklogs: list[WorkLog],
         specs: list[Any],
         now: _datetime,
+        *,
+        leave: list[Any] | None = None,
+        day_length_minutes: int | None = None,
+        week_length_minutes: int | None = None,
+        workweek_days: list[int] | None = None,
     ) -> list[tuple[str, tuple[int, int, int]]]:
         """Compute the week/month/year ``(gross, break, net)`` summary triples.
 
         Pure (no Textual, no I/O) so it is directly unit-testable. Each group
         in :attr:`SUMMARY_GROUPS` is computed with
         :func:`doxtr_doto.work_report.compute_period` over its range of the
-        local today, reusing the shared break math. Overriding
-        :attr:`SUMMARY_GROUPS` (the override seam) changes which groups are
-        rendered without touching this method.
+        local today, reusing the shared break math, and credits recorded
+        holiday/sick days when ``day_length_minutes`` is supplied.
 
         Args:
             worklogs: The global work clock's worklog intervals.
             specs: Normalized :class:`doxtr_doto.work_report.BreakSpec` list.
             now: Reference "now"; its local date anchors every group.
+            leave: Optional leave entries to credit.
+            day_length_minutes: Working-day length in minutes for leave credit.
+            week_length_minutes: Optional weekly target in minutes.
+            workweek_days: Working weekdays for leave credit.
 
         Returns:
             A list of ``(label, (gross, break, net))`` triples, one per
             :attr:`SUMMARY_GROUPS` entry (by default ``This week`` /
             ``This month`` / ``This year``).
         """
-        from doxtr_doto.work_report import compute_period
+        from doxtr_doto.work_report import (
+            compute_period,
+            leave_credit_for_range,
+            normalize_leave_specs,
+        )
 
         today = now.date()
+        leave_specs = normalize_leave_specs(leave)
+        effective_days = (
+            list(workweek_days) if workweek_days is not None else list(DEFAULT_WORKWEEK_DAYS)
+        )
         out: list[tuple[str, tuple[int, int, int]]] = []
         for label, range_fn in cls.SUMMARY_GROUPS:
             start, end = range_fn(today)
             period = compute_period(worklogs, start, end, specs, now)
-            # Report the real recorded break (clock-out gap) time, not a
-            # nominal auto-deduction, so the summary reflects breaks actually
-            # taken at any time of day.
+            net = period.net_seconds
+            if leave_specs and day_length_minutes is not None:
+                net += leave_credit_for_range(
+                    start,
+                    end,
+                    leave_specs,
+                    day_length_minutes=day_length_minutes,
+                    week_length_minutes=week_length_minutes,
+                    workweek_days=effective_days,
+                )
             out.append(
                 (
                     label,
-                    (period.gross_seconds, period.recorded_break_seconds, period.net_seconds),
+                    (period.gross_seconds, period.recorded_break_seconds, net),
                 )
             )
         return out
@@ -4756,27 +4866,34 @@ class WorkTimeSummary(Static):
         return f"{days:.1f}"
 
     @classmethod
-    def format_overtime(cls, overtime: Any) -> str:
+    def format_overtime(cls, overtime: Any, *, balance: Any | None = None) -> str:
         """Return the current-week overtime block markup.
 
-        Shows the week's expected working time, the net worked time plus any
-        leave credit, and the resulting overtime/shortfall (signed). This is
-        its own overridable seam (a child theme can replace it without
-        touching the gross/net group rendering).
-
-        Args:
-            overtime: A :class:`doxtr_doto.work_report.OvertimePeriod`.
-
-        Returns:
-            Textual markup for the overtime block.
+        Shows the week's expected working time, the worked time (including
+        holiday and sick-day credit), the resulting overtime/shortfall, and
+        optionally the cumulative balance including initial compensation.
         """
+        total_worked = getattr(
+            overtime,
+            "total_worked_seconds",
+            overtime.worked_seconds + overtime.leave_credit_seconds,
+        )
         sign_style = "bold" if overtime.overtime_seconds >= 0 else "bold"
+        extra = ""
+        if balance is not None and getattr(balance, "compensation_seconds", 0) != 0:
+            extra = (
+                f"\n  Initial  {cls._format_signed_duration(balance.compensation_seconds)}\n  "
+                + styled(
+                    f"Balance  {cls._format_signed_duration(balance.balance_seconds)}",
+                    "bold",
+                )
+            )
         return (
             "\n"
             + styled("Overtime (week)", "bold")
             + "\n"
             + f"  Expected {format_duration(overtime.expected_seconds)}\n"
-            + f"  Worked   {format_duration(overtime.worked_seconds)}\n"
+            + f"  Worked   {format_duration(total_worked)}\n"
             + (
                 f"  Leave    {format_duration(overtime.leave_credit_seconds)}\n"
                 if overtime.leave_credit_seconds
@@ -4787,6 +4904,7 @@ class WorkTimeSummary(Static):
                 f"Overtime {cls._format_signed_duration(overtime.overtime_seconds)}",
                 sign_style,
             )
+            + extra
         )
 
     @classmethod

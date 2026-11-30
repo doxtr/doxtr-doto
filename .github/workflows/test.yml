@@ -38,7 +38,7 @@ jobs:
       # loudly if the calendar SDKs are missing.
       run: python -c "import caldav, icalendar, msal, googleapiclient"
     - name: Install test dependencies
-      run: pip install pytest pytest-cov sphinxcontrib-plantuml "doxtr-pdf-theme-core>=1.1.9"
+      run: pip install pytest pytest-cov sphinxcontrib-plantuml sphinxcontrib-confluencebuilder "doxtr-pdf-theme-core>=1.1.9"
     - name: Install doxtr-xlink
       # Optional xlink resolver integration. Installing it lets the xlink HTML
       # build tests actually exercise resolved output instead of skipping.

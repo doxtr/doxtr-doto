@@ -834,10 +834,12 @@ class FilterableSelect(Select[str]):
 class ViewPrefsScreen(ModalScreen["ViewPrefs | None"]):
     """Modal to configure the task-list filter + sort preferences (Feature C).
 
-    A pop-up - like :class:`FilterScreen` - bound to ``F`` (Shift+F; the
-    lowercase ``f`` is not bound and ``/`` is the free-text filter) that lets
+    A pop-up - like :class:`FilterScreen` - bound to ``F`` (Shift+F) and
+    ``f f`` (the ``f`` prefix also exposes quick toggle keys like ``f t``,
+    ``f w``, ``f c``, ``f s``; ``/`` opens the free-text filter) that lets
     the user configure the filters and sort used by
-    :func:`doxtr_doto.cli.tui.filtersort.apply_view_prefs`:
+    :func:`doxtr_doto.cli.tui.filtersort.apply_view_prefs`. Supports
+    ``Ctrl+S`` to apply immediately and ``Ctrl+R`` to reset.
 
     Filters:
 
@@ -882,7 +884,11 @@ class ViewPrefsScreen(ModalScreen["ViewPrefs | None"]):
             currently disabled. Defaults to 10.
     """
 
-    BINDINGS = [("escape", "cancel", "Cancel")]
+    BINDINGS = [
+        ("escape", "cancel", "Cancel"),
+        ("ctrl+s", "apply", "Apply"),
+        ("ctrl+r", "reset", "Reset"),
+    ]
 
     #: Overridable select widget class, mirroring
     #: :attr:`EditTaskScreen.select_class` so a child theme can swap in a
@@ -1111,6 +1117,16 @@ class ViewPrefsScreen(ModalScreen["ViewPrefs | None"]):
             self.dismiss(self.collect_prefs())
         elif event.button.id == "viewprefs-reset":
             self.dismiss(ViewPrefs())
+
+    def action_apply(self) -> None:
+        """Apply current selections via Ctrl+S."""
+        self.dismiss(self.collect_prefs())
+
+    def action_reset(self) -> None:
+        """Reset filter/sort preferences via Ctrl+R."""
+        from doxtr_doto.cli.tui.filtersort import ViewPrefs
+
+        self.dismiss(ViewPrefs())
 
     def action_cancel(self) -> None:
         """Dismiss the modal, leaving the current prefs unchanged."""
@@ -6431,6 +6447,8 @@ class DotoApp(App[None]):
             breaks,
             leave=leave,
             day_length_minutes=state.day_length_minutes,
+            week_length_minutes=state.week_length_minutes,
+            workweek_days=list(state.workweek_days),
         )
         self.query_one(self.work_time_summary_class).rebuild(
             worklogs,
@@ -6440,6 +6458,7 @@ class DotoApp(App[None]):
             week_length_minutes=state.week_length_minutes,
             holiday_allowance_days=state.holiday_allowance_days,
             leave=leave,
+            overtime_compensation_minutes=state.overtime_compensation_minutes,
         )
 
     def refresh_details(self) -> None:
@@ -7646,6 +7665,7 @@ class DotoApp(App[None]):
             new_state.day_length_minutes = result.day_length_minutes
             new_state.week_length_minutes = result.week_length_minutes
             new_state.holiday_allowance_days = result.holiday_allowance_days
+            new_state.overtime_compensation_minutes = result.overtime_compensation_minutes
             self.ctx.global_store.save(new_state)
             self.notify(
                 f"Saved {len(result.breaks)} break(s); "
@@ -7665,6 +7685,7 @@ class DotoApp(App[None]):
                 day_length_minutes=state.day_length_minutes,
                 week_length_minutes=state.week_length_minutes,
                 holiday_allowance_days=state.holiday_allowance_days,
+                overtime_compensation_minutes=state.overtime_compensation_minutes,
             ),
             _apply,
         )
@@ -8285,6 +8306,116 @@ class DotoApp(App[None]):
 
         self.push_screen(FilterScreen(), _apply)
 
+    def _update_view_prefs(self, prefs: ViewPrefs, message: str) -> None:
+        """Apply, persist, and announce an updated :class:`ViewPrefs` snapshot."""
+        self.view_prefs = prefs
+        actions.save_view_prefs(self.ctx, prefs)
+        self.refresh_tasks()
+        self.refresh_repos()
+        self.notify(message)
+
+    def _toggle_due_filter(self, target: Any, label: str) -> None:
+        from dataclasses import replace
+
+        from doxtr_doto.enums import DueFilter
+
+        new_due = DueFilter.ALL if self.view_prefs.due_filter is target else target
+        self._update_view_prefs(
+            replace(self.view_prefs, due_filter=new_due),
+            f"Due filter: {label if new_due is target else 'all'}",
+        )
+
+    def action_filter_toggle_due_today(self) -> None:
+        """Toggle the due-today quick filter (``f t``)."""
+        from doxtr_doto.enums import DueFilter
+
+        self._toggle_due_filter(DueFilter.TODAY, "today")
+
+    def action_filter_toggle_due_week(self) -> None:
+        """Toggle the due-this-week quick filter (``f w``)."""
+        from doxtr_doto.enums import DueFilter
+
+        self._toggle_due_filter(DueFilter.WEEK, "this week")
+
+    def action_filter_toggle_hide_completed(self) -> None:
+        """Toggle hiding completed tasks (``f c``)."""
+        from dataclasses import replace
+
+        hide = not self.view_prefs.hide_completed
+        self._update_view_prefs(
+            replace(self.view_prefs, hide_completed=hide),
+            f"Hide completed: {'on' if hide else 'off'}",
+        )
+
+    def action_filter_toggle_recent_done(self) -> None:
+        """Toggle the recent-done completion window (``f d``)."""
+        from dataclasses import replace
+
+        days = (
+            None
+            if self.view_prefs.recent_done_days is not None
+            else int(getattr(self.ctx.config, "tui_recent_done_days", 10))
+        )
+        self._update_view_prefs(
+            replace(self.view_prefs, recent_done_days=days),
+            f"Recent-done window: {f'{days}d' if days is not None else 'off'}",
+        )
+
+    def action_filter_toggle_conflicts(self) -> None:
+        """Toggle the sync-conflicts-only quick filter (``f x``)."""
+        from dataclasses import replace
+
+        conflicts = not self.view_prefs.conflicts_only
+        self._update_view_prefs(
+            replace(self.view_prefs, conflicts_only=conflicts),
+            f"Conflicts only: {'on' if conflicts else 'off'}",
+        )
+
+    def action_filter_cycle_priority(self) -> None:
+        """Cycle through configured priorities + unfiltered (``f p``)."""
+        from dataclasses import replace
+
+        choices: list[str | None] = [None, *list(self.ctx.config.priorities)]
+        current = self.view_prefs.priority_filter
+        idx = (choices.index(current) + 1) % len(choices) if current in choices else 0
+        nxt = choices[idx]
+        self._update_view_prefs(
+            replace(self.view_prefs, priority_filter=nxt),
+            f"Priority filter: {nxt or 'all'}",
+        )
+
+    def action_sort_cycle_field(self) -> None:
+        """Cycle the active sort field across :class:`SortKey` values (``f s``)."""
+        from dataclasses import replace
+
+        from doxtr_doto.enums import SORT_KEY_LABELS, SortKey
+
+        keys = list(SortKey)
+        nxt = keys[(keys.index(self.view_prefs.sort_key) + 1) % len(keys)]
+        self._update_view_prefs(
+            replace(self.view_prefs, sort_key=nxt),
+            f"Sort by: {SORT_KEY_LABELS[nxt]}",
+        )
+
+    def action_sort_toggle_order(self) -> None:
+        """Flip sort direction between ascending and descending (``f r``)."""
+        from dataclasses import replace
+
+        from doxtr_doto.enums import SortOrder
+
+        nxt = SortOrder.DESC if self.view_prefs.sort_order is SortOrder.ASC else SortOrder.ASC
+        self._update_view_prefs(
+            replace(self.view_prefs, sort_order=nxt),
+            f"Sort order: {nxt.value}",
+        )
+
+    def action_filter_reset_all(self) -> None:
+        """Reset all quick filters, sort prefs, and text filter (``f 0``)."""
+        from doxtr_doto.cli.tui.filtersort import ViewPrefs
+
+        self.filter_term = ""
+        self._update_view_prefs(ViewPrefs(), "Reset filters & sort")
+
     def action_view_prefs(self) -> None:
         """Open the filter/sort pop-up and apply + persist the result (Feature C).
 
@@ -8403,6 +8534,23 @@ KEYMAP: dict[str, DomainSpec] = {
         lambda app: [
             KeyEntry("w", "work_stats", "Work stats"),
             KeyEntry("t", "task_time_stats", "Per-doto time"),
+        ],
+    ),
+    "f": DomainSpec(
+        "Filter",
+        "global",
+        lambda app: [
+            KeyEntry("t", "filter_toggle_due_today", "Due today"),
+            KeyEntry("w", "filter_toggle_due_week", "Due week"),
+            KeyEntry("c", "filter_toggle_hide_completed", "Hide done"),
+            KeyEntry("d", "filter_toggle_recent_done", "Recent done"),
+            KeyEntry("x", "filter_toggle_conflicts", "Conflicts"),
+            KeyEntry("p", "filter_cycle_priority", "Priority"),
+            KeyEntry("s", "sort_cycle_field", "Sort field"),
+            KeyEntry("r", "sort_toggle_order", "Sort order"),
+            KeyEntry("0", "filter_reset_all", "Reset all"),
+            KeyEntry("f", "view_prefs", "All filters…"),
+            KeyEntry("/", "filter", "Text search…"),
         ],
     ),
     "C": DomainSpec(

@@ -185,6 +185,19 @@ def report(
         workweek_days=list(state.workweek_days),
         leave=leave_specs,
     )
+    from doxtr_doto.work_report import compute_total_overtime_balance
+
+    balance = compute_total_overtime_balance(
+        state.work_clock.worklogs,
+        specs,
+        now,
+        day_length_minutes=state.day_length_minutes,
+        week_length_minutes=state.week_length_minutes,
+        workweek_days=list(state.workweek_days),
+        leave=leave_specs,
+        overtime_compensation_minutes=state.overtime_compensation_minutes,
+        end=now.date(),
+    )
     open_work = open_session(state.work_clock.worklogs)
     work_started_at = (
         str(open_work["started_at"]) if open_work and open_work.get("started_at") else None
@@ -216,6 +229,8 @@ def report(
             holidays_used,
             work_started_at=work_started_at,
             long_sessions=long_sessions,
+            balance_seconds=balance.balance_seconds,
+            compensation_minutes=state.overtime_compensation_minutes,
         )
         return
 
@@ -231,6 +246,8 @@ def report(
         holidays_used=holidays_used,
         work_started_at=work_started_at,
         long_sessions=long_sessions,
+        balance_seconds=balance.balance_seconds,
+        compensation_minutes=state.overtime_compensation_minutes,
     )
 
 
@@ -248,9 +265,12 @@ def _print_json(
     *,
     work_started_at: str | None = None,
     long_sessions: list[LongSessionFinding] | None = None,
+    balance_seconds: int | None = None,
+    compensation_minutes: int = 0,
 ) -> None:
     """Emit the report as JSON."""
     flagged = long_sessions or []
+    comp_seconds = int(compensation_minutes) * 60
     formatter.print_json(
         {
             "period": label,
@@ -259,8 +279,16 @@ def _print_json(
             "overtime": {
                 "worked_seconds": overtime.worked_seconds,
                 "leave_credit_seconds": overtime.leave_credit_seconds,
+                "total_worked_seconds": overtime.total_worked_seconds,
                 "expected_seconds": overtime.expected_seconds,
                 "overtime_seconds": overtime.overtime_seconds,
+                "overtime_compensation_minutes": int(compensation_minutes),
+                "overtime_compensation_seconds": comp_seconds,
+                "balance_seconds": (
+                    balance_seconds
+                    if balance_seconds is not None
+                    else overtime.overtime_seconds + comp_seconds
+                ),
                 "working_days": overtime.working_days,
                 "holiday_days_taken": overtime.holiday_days_taken,
                 "sick_days_taken": overtime.sick_days_taken,
@@ -345,6 +373,8 @@ def _render(
     holidays_used: float,
     work_started_at: str | None = None,
     long_sessions: list[LongSessionFinding] | None = None,
+    balance_seconds: int | None = None,
+    compensation_minutes: int = 0,
 ) -> None:
     """Render the human-readable report."""
     formatter.print(f"Work report — {label}", style="bold")
@@ -400,7 +430,15 @@ def _render(
                 f"net {format_duration(d.net_seconds)}"
             )
 
-    _render_overtime(formatter, overtime, allowance_year, holiday_allowance, holidays_used)
+    _render_overtime(
+        formatter,
+        overtime,
+        allowance_year,
+        holiday_allowance,
+        holidays_used,
+        balance_seconds=balance_seconds,
+        compensation_minutes=compensation_minutes,
+    )
 
     formatter.print("")
     formatter.print("Task hours (reported separately):", style="bold underline")
@@ -460,25 +498,19 @@ def _render_overtime(
     allowance_year: int,
     holiday_allowance: float,
     holidays_used: float,
+    *,
+    balance_seconds: int | None = None,
+    compensation_minutes: int = 0,
 ) -> None:
     """Render the overtime + holidays/sick-days block.
 
-    Shows expected vs. worked time (with leave credited), the resulting
-    overtime/shortfall, and the holiday allowance drawdown plus any sick days
-    recorded in the period. When the period accrues no working-day
-    expectation and no leave was recorded the block is omitted entirely so the
-    report stays compact for a day with nothing to say about leave.
-
-    Args:
-        formatter: The output formatter.
-        overtime: The computed overtime/leave summary.
-        allowance_year: The calendar year the allowance drawdown is anchored
-            on (the period's end year).
-        holiday_allowance: The configured yearly holiday allowance in days.
-        holidays_used: Holiday days taken in ``allowance_year``.
+    Shows expected vs. worked time (counting holidays and sick days as worked
+    time), the resulting overtime/shortfall, initial compensation / cumulative
+    balance when configured, and the holiday allowance drawdown.
     """
     has_leave = overtime.holiday_days_taken > 0 or overtime.sick_days_taken > 0
-    if overtime.expected_seconds == 0 and not has_leave:
+    comp_seconds = int(compensation_minutes) * 60
+    if overtime.expected_seconds == 0 and not has_leave and comp_seconds == 0:
         return
 
     formatter.print("")
@@ -487,14 +519,27 @@ def _render_overtime(
         f"  Expected:        {format_duration(overtime.expected_seconds)}  "
         f"({overtime.working_days} working day(s))"
     )
-    formatter.print(f"  Worked (net):    {format_duration(overtime.worked_seconds)}")
+    formatter.print(f"  Worked:          {format_duration(overtime.total_worked_seconds)}")
     if overtime.leave_credit_seconds:
-        formatter.print(f"  Leave credit:    {format_duration(overtime.leave_credit_seconds)}")
+        formatter.print(f"    Clocked net:   {format_duration(overtime.worked_seconds)}")
+        formatter.print(f"    Leave credit:  {format_duration(overtime.leave_credit_seconds)}")
     ot_style = "green" if overtime.overtime_seconds >= 0 else "yellow"
     formatter.print(
         f"  Overtime:        {_format_signed_duration(overtime.overtime_seconds)}",
         style=ot_style,
     )
+    if comp_seconds != 0:
+        effective_balance = (
+            balance_seconds
+            if balance_seconds is not None
+            else overtime.overtime_seconds + comp_seconds
+        )
+        bal_style = "green" if effective_balance >= 0 else "yellow"
+        formatter.print(f"  Initial balance: {_format_signed_duration(comp_seconds)}")
+        formatter.print(
+            f"  Total balance:   {_format_signed_duration(effective_balance)}",
+            style=bal_style,
+        )
     if overtime.worked_seconds == 0 and overtime.leave_credit_seconds == 0:
         formatter.print(
             "  Note:            no work-clock intervals recorded for this period "

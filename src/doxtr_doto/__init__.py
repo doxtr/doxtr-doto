@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from sphinx.application import Sphinx
     from sphinx.environment import BuildEnvironment
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = ["setup", "task_hooks", "__version__"]
 
@@ -31,6 +31,7 @@ def setup(app: Sphinx) -> dict[str, Any]:
         inject_archive_doc,
         read_virtual_doc,
     )
+    from doxtr_doto.builders.confluence import DotoConfluenceTransform
     from doxtr_doto.collectors import DotoCollector
     from doxtr_doto.config import setup_config
     from doxtr_doto.directives.doto import DotoDirective
@@ -140,6 +141,7 @@ def setup(app: Sphinx) -> dict[str, Any]:
     # Register transforms
     app.add_transform(DotoArchiveTransform)
     app.add_transform(DotoTocInjectTransform)
+    app.add_post_transform(DotoConfluenceTransform)
 
     # Connect event handlers
     # Bidirectional sync (before consistency check)

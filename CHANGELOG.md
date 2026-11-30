@@ -13,6 +13,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+## [0.5.0] - 2026-11-30
+
+### Added
+
+- **Sick & holiday leave crediting in worked time / overtime reports.** Configured
+  daily work hours are credited toward worked time rather than subtracting from
+  overtime budgets when logging sick days or holidays.
+- **Initial overtime compensation configuration.** Configure pre-existing overtime
+  or undertime carry-over balances via CLI and TUI.
+- **Fast TUI filter & sort key sequences.** Quick keyboard shortcuts for toggling
+  frequent filters such as due-today views during daily planning.
+- **Sphinx Confluence builder support (`sphinxcontrib-confluencebuilder`).**
+  Added `doxtr_doto.builders.confluence` transform for exporting doto directives
+  and tables cleanly to Confluence.
+- **`doxtr-theme-core` integration.** Updated theme integration for shared brand
+  semantic palettes and dark-mode styling.
+
 ## [0.4.0] - 2026-11-23
 
 ### Added

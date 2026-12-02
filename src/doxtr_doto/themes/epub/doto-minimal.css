@@ -2,7 +2,9 @@
 /* Extremely lightweight for e-readers with limited CSS support */
 
 .doto {
-  border: 1px solid #ccc;
+  background-color: var(--dd-surface, #f8f9fa);
+  color: var(--dd-text, #212529);
+  border: 1px solid var(--dd-border, #dee2e6);
   margin: 1em 0;
   padding: 0.5em;
   page-break-inside: avoid;
@@ -19,7 +21,7 @@
 
 .doto-meta {
   font-size: 0.9em;
-  color: #666;
+  color: var(--dd-text-muted, #495057);
 }
 
 .doto-body {
@@ -37,7 +39,7 @@
 
 .doto-list-item {
   padding: 0.25em 0;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--dd-border, #dee2e6);
 }
 
 .doto-table {
@@ -48,13 +50,15 @@
 .doto-table th,
 .doto-table td {
   padding: 0.5em;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--dd-border, #dee2e6);
 }
 
 .doto-summary {
   margin: 1em 0;
   padding: 0.5em;
-  background-color: #f8f8f8;
+  background-color: var(--dd-surface, #f8f9fa);
+  color: var(--dd-text, #212529);
+  border: 1px solid var(--dd-border, #dee2e6);
 }
 
 .doto-ref {

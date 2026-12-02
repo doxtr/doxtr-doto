@@ -1,48 +1,188 @@
 /* doto.css - Default theme for doto Sphinx extension */
+/* Token-driven light/dark theming: inherits doxtr-theme-core (--dd-*),
+   PyData (--pst-color-*), or Furo (--color-*) tokens with WCAG AA standalone fallbacks. */
 
-/* CSS Variables for theming */
+/* CSS Variables for theming (light defaults) */
 :root {
-  --doto-border-radius: 4px;
+  --doto-border-radius: var(--doxtr-radius-sm, 4px);
   --doto-box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  --doto-font-family: inherit;
-  
+  --doto-font-family: var(--dd-font-sans, inherit);
+  --doto-font-mono: var(--dd-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+
+  /* Surface, border, text & accent tokens */
+  --doto-bg: var(--dd-bg, var(--pst-color-background, var(--color-background-primary, #ffffff)));
+  --doto-surface: var(--dd-surface, var(--pst-color-surface, var(--color-background-secondary, #fafafa)));
+  --doto-surface-alt: var(--dd-surface-alt, var(--pst-color-on-surface, var(--color-background-hover, #f8f9fa)));
+  --doto-border: var(--dd-border, var(--pst-color-border, var(--color-background-border, #e9ecef)));
+  --doto-border-strong: var(--dd-border, var(--pst-color-border, var(--color-background-border, #d0d7de)));
+  --doto-text: var(--dd-text, var(--pst-color-text-base, var(--color-foreground-primary, #212529)));
+  --doto-text-muted: var(--dd-text-muted, var(--pst-color-text-muted, var(--color-foreground-secondary, #59636e)));
+  --doto-link: var(--dd-link, var(--dd-primary, var(--pst-color-primary, #0a58ca)));
+  --doto-chip-bg: var(--dd-surface, var(--pst-color-surface, #e9ecef));
+  --doto-tag-bg: var(--dd-surface-alt, var(--pst-color-on-surface, #e9ecef));
+  --doto-chip-text: var(--dd-text-muted, var(--pst-color-text-muted, #495057));
+  --doto-accent-bg: var(--dd-tint-info, #e7f1ff);
+  --doto-accent-bg-hover: var(--dd-surface-alt, #e0e8ff);
+  --doto-tooltip-bg: var(--dd-text, #333333);
+  --doto-tooltip-text: var(--dd-bg, #ffffff);
+  --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #ffffff));
+
   /* Priority colors */
-  --doto-priority-low: #6c757d;
-  --doto-priority-medium: #0d6efd;
-  --doto-priority-high: #fd7e14;
-  --doto-priority-critical: #dc3545;
-  
+  --doto-priority-low: var(--dd-text-muted, #59636e);
+  --doto-priority-medium: var(--dd-primary, #0a58ca);
+  --doto-priority-high: var(--dd-warning, #b45309);
+  --doto-priority-critical: var(--dd-danger, #c82333);
+
   /* Status colors */
-  --doto-status-open: #198754;
-  --doto-status-in-progress: #0dcaf0;
-  --doto-status-blocked: #dc3545;
-  --doto-status-done: #6c757d;
-  
-  /* Overdue */
-  --doto-overdue-color: #dc3545;
-  --doto-overdue-bg: #fff5f5;
+  --doto-status-open: var(--dd-success, #157347);
+  --doto-status-in-progress: var(--dd-info, #0dcaf0);
+  --doto-status-in-progress-fg: var(--dd-on-primary, var(--dd-bg, #000000));
+  --doto-status-blocked: var(--dd-danger, #c82333);
+  --doto-status-done: var(--dd-text-muted, #59636e);
+
+  /* Overdue & progress defaults */
+  --doto-overdue-color: var(--dd-danger, #c82333);
+  --doto-overdue-bg: var(--dd-tint-danger, #fff5f5);
+  --doto-progress-track-default: var(--dd-border, #e9ecef);
+  --doto-progress-fill-default: var(--dd-primary, #0a58ca);
 }
 
-/* Dark mode support */
+/* OS dark mode (specificity kept at (0,1,0) via :where so explicit light overrides win) */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --doto-priority-low: #adb5bd;
-    --doto-priority-medium: #6ea8fe;
-    --doto-priority-high: #ffb86c;
-    --doto-priority-critical: #ff6b6b;
-    
-    --doto-status-open: #6dd094;
-    --doto-status-in-progress: #6edff6;
-    --doto-status-blocked: #ff6b6b;
-    --doto-status-done: #adb5bd;
-    
-    --doto-overdue-bg: #2d1f1f;
+  :root:where(:not([data-color-scheme="light"]):not([data-theme="light"]):not([data-bs-theme="light"]):not(.light):not(.theme-light):not(:has(> head > meta[name="color-scheme"][content="light"]))) {
+    --doto-box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    --doto-bg: var(--dd-bg, var(--pst-color-background, var(--color-background-primary, #1a202c)));
+    --doto-surface: var(--dd-surface, var(--pst-color-surface, var(--color-background-secondary, #1e2533)));
+    --doto-surface-alt: var(--dd-surface-alt, var(--pst-color-on-surface, var(--color-background-hover, #2d3748)));
+    --doto-border: var(--dd-border, var(--pst-color-border, var(--color-background-border, #4a5568)));
+    --doto-border-strong: var(--dd-border, var(--pst-color-border, var(--color-background-border, #4a5568)));
+    --doto-text: var(--dd-text, var(--pst-color-text-base, var(--color-foreground-primary, #f8f9fa)));
+    --doto-text-muted: var(--dd-text-muted, var(--pst-color-text-muted, var(--color-foreground-secondary, #a0aec0)));
+    --doto-link: var(--dd-link, var(--dd-primary, var(--pst-color-primary, #6ea8fe)));
+    --doto-chip-bg: var(--dd-surface, var(--pst-color-surface, #4a5568));
+    --doto-tag-bg: var(--dd-surface-alt, var(--pst-color-on-surface, #4a5568));
+    --doto-chip-text: var(--dd-text-muted, var(--pst-color-text-muted, #e2e8f0));
+    --doto-accent-bg: var(--dd-tint-info, #1e2d42);
+    --doto-accent-bg-hover: var(--dd-surface-alt, #3d4a5c);
+    --doto-tooltip-bg: var(--dd-text, #f8f9fa);
+    --doto-tooltip-text: var(--dd-bg, #1a202c);
+    --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #111318));
+
+    --doto-priority-low: var(--dd-text-muted, #adb5bd);
+    --doto-priority-medium: var(--dd-primary, #6ea8fe);
+    --doto-priority-high: var(--dd-warning, #ffb86c);
+    --doto-priority-critical: var(--dd-danger, #ff6b6b);
+
+    --doto-status-open: var(--dd-success, #6dd094);
+    --doto-status-in-progress: var(--dd-info, #6edff6);
+    --doto-status-in-progress-fg: var(--dd-on-primary, var(--dd-bg, #111318));
+    --doto-status-blocked: var(--dd-danger, #ff6b6b);
+    --doto-status-done: var(--dd-text-muted, #adb5bd);
+
+    --doto-overdue-color: var(--dd-danger, #ff6b6b);
+    --doto-overdue-bg: var(--dd-tint-danger, #2d1f1f);
+    --doto-progress-track-default: var(--dd-border, #4a5568);
+    --doto-progress-fill-default: var(--dd-primary, #6ea8fe);
   }
+}
+
+/* Explicit dark mode toggles (Doxtr data-color-scheme/meta, PyData, Bootstrap, Furo) */
+html[data-color-scheme="dark"],
+html[data-theme="dark"],
+html[data-bs-theme="dark"],
+html.dark,
+html.theme-dark,
+body[data-theme="dark"],
+body[data-bs-theme="dark"],
+body.dark,
+body.theme-dark,
+html:has(> head > meta[name="color-scheme"][content="dark"]) {
+  --doto-box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --doto-bg: var(--dd-bg, var(--pst-color-background, var(--color-background-primary, #1a202c)));
+  --doto-surface: var(--dd-surface, var(--pst-color-surface, var(--color-background-secondary, #1e2533)));
+  --doto-surface-alt: var(--dd-surface-alt, var(--pst-color-on-surface, var(--color-background-hover, #2d3748)));
+  --doto-border: var(--dd-border, var(--pst-color-border, var(--color-background-border, #4a5568)));
+  --doto-border-strong: var(--dd-border, var(--pst-color-border, var(--color-background-border, #4a5568)));
+  --doto-text: var(--dd-text, var(--pst-color-text-base, var(--color-foreground-primary, #f8f9fa)));
+  --doto-text-muted: var(--dd-text-muted, var(--pst-color-text-muted, var(--color-foreground-secondary, #a0aec0)));
+  --doto-link: var(--dd-link, var(--dd-primary, var(--pst-color-primary, #6ea8fe)));
+  --doto-chip-bg: var(--dd-surface, var(--pst-color-surface, #4a5568));
+  --doto-tag-bg: var(--dd-surface-alt, var(--pst-color-on-surface, #4a5568));
+  --doto-chip-text: var(--dd-text-muted, var(--pst-color-text-muted, #e2e8f0));
+  --doto-accent-bg: var(--dd-tint-info, #1e2d42);
+  --doto-accent-bg-hover: var(--dd-surface-alt, #3d4a5c);
+  --doto-tooltip-bg: var(--dd-text, #f8f9fa);
+  --doto-tooltip-text: var(--dd-bg, #1a202c);
+  --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #111318));
+
+  --doto-priority-low: var(--dd-text-muted, #adb5bd);
+  --doto-priority-medium: var(--dd-primary, #6ea8fe);
+  --doto-priority-high: var(--dd-warning, #ffb86c);
+  --doto-priority-critical: var(--dd-danger, #ff6b6b);
+
+  --doto-status-open: var(--dd-success, #6dd094);
+  --doto-status-in-progress: var(--dd-info, #6edff6);
+  --doto-status-in-progress-fg: var(--dd-on-primary, var(--dd-bg, #111318));
+  --doto-status-blocked: var(--dd-danger, #ff6b6b);
+  --doto-status-done: var(--dd-text-muted, #adb5bd);
+
+  --doto-overdue-color: var(--dd-danger, #ff6b6b);
+  --doto-overdue-bg: var(--dd-tint-danger, #2d1f1f);
+  --doto-progress-track-default: var(--dd-border, #4a5568);
+  --doto-progress-fill-default: var(--dd-primary, #6ea8fe);
+}
+
+/* Explicit light mode toggles (ensures light mode wins even under dark OS preference) */
+html[data-color-scheme="light"],
+html[data-theme="light"],
+html[data-bs-theme="light"],
+html.light,
+html.theme-light,
+body[data-theme="light"],
+body[data-bs-theme="light"],
+body.light,
+body.theme-light,
+html:has(> head > meta[name="color-scheme"][content="light"]) {
+  --doto-box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  --doto-bg: var(--dd-bg, var(--pst-color-background, var(--color-background-primary, #ffffff)));
+  --doto-surface: var(--dd-surface, var(--pst-color-surface, var(--color-background-secondary, #fafafa)));
+  --doto-surface-alt: var(--dd-surface-alt, var(--pst-color-on-surface, var(--color-background-hover, #f8f9fa)));
+  --doto-border: var(--dd-border, var(--pst-color-border, var(--color-background-border, #e9ecef)));
+  --doto-border-strong: var(--dd-border, var(--pst-color-border, var(--color-background-border, #d0d7de)));
+  --doto-text: var(--dd-text, var(--pst-color-text-base, var(--color-foreground-primary, #212529)));
+  --doto-text-muted: var(--dd-text-muted, var(--pst-color-text-muted, var(--color-foreground-secondary, #59636e)));
+  --doto-link: var(--dd-link, var(--dd-primary, var(--pst-color-primary, #0a58ca)));
+  --doto-chip-bg: var(--dd-surface, var(--pst-color-surface, #e9ecef));
+  --doto-tag-bg: var(--dd-surface-alt, var(--pst-color-on-surface, #e9ecef));
+  --doto-chip-text: var(--dd-text-muted, var(--pst-color-text-muted, #495057));
+  --doto-accent-bg: var(--dd-tint-info, #e7f1ff);
+  --doto-accent-bg-hover: var(--dd-surface-alt, #e0e8ff);
+  --doto-tooltip-bg: var(--dd-text, #333333);
+  --doto-tooltip-text: var(--dd-bg, #ffffff);
+  --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #ffffff));
+
+  --doto-priority-low: var(--dd-text-muted, #59636e);
+  --doto-priority-medium: var(--dd-primary, #0a58ca);
+  --doto-priority-high: var(--dd-warning, #b45309);
+  --doto-priority-critical: var(--dd-danger, #c82333);
+
+  --doto-status-open: var(--dd-success, #157347);
+  --doto-status-in-progress: var(--dd-info, #0dcaf0);
+  --doto-status-in-progress-fg: var(--dd-on-primary, var(--dd-bg, #000000));
+  --doto-status-blocked: var(--dd-danger, #c82333);
+  --doto-status-done: var(--dd-text-muted, #59636e);
+
+  --doto-overdue-color: var(--dd-danger, #c82333);
+  --doto-overdue-bg: var(--dd-tint-danger, #fff5f5);
+  --doto-progress-track-default: var(--dd-border, #e9ecef);
+  --doto-progress-fill-default: var(--dd-primary, #0a58ca);
 }
 
 /* Base task container */
 .doto {
-  border: 1px solid #e9ecef;
+  background-color: var(--doto-surface);
+  color: var(--doto-text);
+  border: 1px solid var(--doto-border);
   border-radius: var(--doto-border-radius);
   margin: 1rem 0;
   padding: 0;
@@ -71,6 +211,7 @@
 /* Overdue styling */
 .doto.doto-overdue {
   background-color: var(--doto-overdue-bg);
+  border-color: var(--doto-overdue-color);
 }
 
 /* Task header */
@@ -79,37 +220,26 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  background-color: #f8f9fa;
-  border-bottom: 1px solid #e9ecef;
-}
-
-@media (prefers-color-scheme: dark) {
-  .doto-header {
-    background-color: #2d3748;
-    border-bottom-color: #4a5568;
-  }
+  background-color: var(--doto-surface-alt);
+  color: var(--doto-text);
+  border-bottom: 1px solid var(--doto-border);
 }
 
 .doto-id {
-  font-family: monospace;
+  font-family: var(--doto-font-mono);
   font-size: 0.85rem;
-  color: #6c757d;
-  background-color: #e9ecef;
+  color: var(--doto-chip-text);
+  background-color: var(--doto-chip-bg);
+  border: 1px solid var(--doto-border);
   padding: 0.125rem 0.375rem;
   border-radius: 3px;
-}
-
-@media (prefers-color-scheme: dark) {
-  .doto-id {
-    background-color: #4a5568;
-    color: #a0aec0;
-  }
 }
 
 .doto-title {
   flex: 1;
   font-weight: 600;
   font-size: 1rem;
+  color: var(--doto-text);
 }
 
 .doto-priority {
@@ -122,22 +252,22 @@
 
 .doto-priority-low .doto-priority {
   background-color: var(--doto-priority-low);
-  color: white;
+  color: var(--doto-badge-fg);
 }
 
 .doto-priority-medium .doto-priority {
   background-color: var(--doto-priority-medium);
-  color: white;
+  color: var(--doto-badge-fg);
 }
 
 .doto-priority-high .doto-priority {
   background-color: var(--doto-priority-high);
-  color: white;
+  color: var(--doto-badge-fg);
 }
 
 .doto-priority-critical .doto-priority {
   background-color: var(--doto-priority-critical);
-  color: white;
+  color: var(--doto-badge-fg);
 }
 
 /* Task metadata */
@@ -147,17 +277,9 @@
   gap: 0.5rem;
   padding: 0.5rem 1rem;
   font-size: 0.85rem;
-  color: #6c757d;
-  background-color: #fafafa;
-  border-bottom: 1px solid #e9ecef;
-}
-
-@media (prefers-color-scheme: dark) {
-  .doto-meta {
-    background-color: #1a202c;
-    border-bottom-color: #4a5568;
-    color: #a0aec0;
-  }
+  color: var(--doto-text-muted);
+  background-color: var(--doto-surface);
+  border-bottom: 1px solid var(--doto-border);
 }
 
 .doto-assignee::before {
@@ -173,7 +295,7 @@
 }
 
 .doto-raci-role {
-  color: #495057;
+  color: var(--doto-text-muted);
 }
 
 .doto-due::before {
@@ -196,24 +318,18 @@
 }
 
 .doto-tag {
-  background-color: #e9ecef;
-  color: #495057;
+  background-color: var(--doto-tag-bg);
+  color: var(--doto-chip-text);
+  border: 1px solid var(--doto-border);
   padding: 0.125rem 0.375rem;
   border-radius: 3px;
   font-size: 0.75rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  .doto-tag {
-    background-color: #4a5568;
-    color: #e2e8f0;
-  }
-}
-
 /* Progress bar */
 .doto-progress {
   height: 6px;
-  background: var(--doto-progress-track, #e9ecef);
+  background: var(--doto-progress-track, var(--doto-progress-track-default));
   border-radius: 3px;
   margin-top: 4px;
   min-width: 100px;
@@ -222,24 +338,15 @@
 
 .doto-progress-bar {
   height: 100%;
-  background: var(--doto-progress-fill, #0d6efd);
+  background: var(--doto-progress-fill, var(--doto-progress-fill-default));
   border-radius: 3px;
   transition: width 0.3s ease;
-}
-
-@media (prefers-color-scheme: dark) {
-  .doto-progress {
-    background: var(--doto-progress-track, #4a5568);
-  }
-  
-  .doto-progress-bar {
-    background: var(--doto-progress-fill, #6ea8fe);
-  }
 }
 
 /* Task body */
 .doto-body {
   padding: 1rem;
+  color: var(--doto-text);
 }
 
 .doto-body:empty {
@@ -260,7 +367,7 @@
   font-size: 0.7rem;
   font-weight: 600;
   background-color: var(--doto-status-open);
-  color: white;
+  color: var(--doto-badge-fg);
   padding: 0.125rem 0.375rem;
   border-radius: 3px;
   margin-left: auto;
@@ -271,7 +378,7 @@
   font-size: 0.7rem;
   font-weight: 600;
   background-color: var(--doto-status-in-progress);
-  color: #000;
+  color: var(--doto-status-in-progress-fg);
   padding: 0.125rem 0.375rem;
   border-radius: 3px;
   margin-left: auto;
@@ -282,7 +389,7 @@
   font-size: 0.7rem;
   font-weight: 600;
   background-color: var(--doto-status-blocked);
-  color: white;
+  color: var(--doto-badge-fg);
   padding: 0.125rem 0.375rem;
   border-radius: 3px;
   margin-left: auto;
@@ -293,7 +400,7 @@
   font-size: 0.7rem;
   font-weight: 600;
   background-color: var(--doto-status-done);
-  color: white;
+  color: var(--doto-badge-fg);
   padding: 0.125rem 0.375rem;
   border-radius: 3px;
   margin-left: auto;
@@ -319,22 +426,14 @@
 .doto-list-table td {
   padding: 0.5rem 0.75rem;
   text-align: left;
-  border-bottom: 1px solid #e9ecef;
+  border-bottom: 1px solid var(--doto-border);
+  color: var(--doto-text);
 }
 
 .doto-list-table th {
-  background-color: #f8f9fa;
+  background-color: var(--doto-surface-alt);
+  color: var(--doto-text);
   font-weight: 600;
-}
-
-@media (prefers-color-scheme: dark) {
-  .doto-list-table th {
-    background-color: #2d3748;
-  }
-  .doto-list-table th,
-  .doto-list-table td {
-    border-bottom-color: #4a5568;
-  }
 }
 
 /* Cards layout */
@@ -348,18 +447,18 @@
 .doto-ref {
   position: relative;
   cursor: help;
-  color: var(--doto-priority-medium);
+  color: var(--doto-link);
   text-decoration: none;
-  font-family: monospace;
+  font-family: var(--doto-font-mono);
   font-size: 0.9em;
   padding: 0.1em 0.3em;
-  background-color: #f0f4ff;
+  background-color: var(--doto-accent-bg);
   border-radius: 3px;
 }
 
 .doto-ref:hover {
   text-decoration: underline;
-  background-color: #e0e8ff;
+  background-color: var(--doto-accent-bg-hover);
 }
 
 .doto-ref[title]:hover::after {
@@ -367,8 +466,8 @@
   position: absolute;
   bottom: 100%;
   left: 0;
-  background: #333;
-  color: white;
+  background: var(--doto-tooltip-bg);
+  color: var(--doto-tooltip-text);
   padding: 4px 8px;
   border-radius: 4px;
   font-size: 12px;
@@ -379,38 +478,24 @@
 
 .doto-broken-ref {
   color: var(--doto-priority-critical);
-  background-color: #fff0f0;
-}
-
-@media (prefers-color-scheme: dark) {
-  .doto-ref {
-    background-color: #2d3748;
-  }
-  .doto-ref:hover {
-    background-color: #3d4a5c;
-  }
-  .doto-broken-ref {
-    background-color: #3d2020;
-  }
+  background-color: var(--doto-surface);
+  border: 1px solid var(--doto-priority-critical);
 }
 
 /* Summary statistics */
 .doto-summary {
   margin: 1rem 0;
   padding: 1rem;
-  background-color: #f8f9fa;
+  background-color: var(--doto-surface);
+  color: var(--doto-text);
+  border: 1px solid var(--doto-border);
   border-radius: var(--doto-border-radius);
-}
-
-@media (prefers-color-scheme: dark) {
-  .doto-summary {
-    background-color: #2d3748;
-  }
 }
 
 .doto-summary-title {
   font-weight: 600;
   margin-bottom: 0.5rem;
+  color: var(--doto-text);
 }
 
 .doto-summary-stats {
@@ -427,11 +512,12 @@
 .doto-summary-stat-value {
   font-size: 1.5rem;
   font-weight: 700;
+  color: var(--doto-text);
 }
 
 .doto-summary-stat-label {
   font-size: 0.85rem;
-  color: #6c757d;
+  color: var(--doto-text-muted);
 }
 
 /* Chart container */
@@ -445,44 +531,39 @@
 
 /* SVG Chart styling */
 .doto-chart {
-  background-color: #ffffff;
-  border: 1px solid #e9ecef;
+  background-color: var(--doto-surface);
+  border: 1px solid var(--doto-border);
   border-radius: var(--doto-border-radius);
   padding: 0.5rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  .doto-chart {
-    background-color: #1a202c;
-    border-color: #4a5568;
-  }
-}
-
 .doto-chart-title {
-  fill: #212529;
+  fill: var(--doto-text);
 }
 
 .doto-chart-value {
-  fill: #495057;
+  fill: var(--doto-text);
   font-weight: 600;
 }
 
 .doto-chart-label {
-  fill: #6c757d;
+  fill: var(--doto-text-muted);
 }
 
-@media (prefers-color-scheme: dark) {
-  .doto-chart-title {
-    fill: #f8f9fa;
-  }
-  
-  .doto-chart-value {
-    fill: #e2e8f0;
-  }
-  
-  .doto-chart-label {
-    fill: #a0aec0;
-  }
+.doto-chart line {
+  stroke: var(--doto-border);
+}
+
+.doto-chart .doto-progress-track {
+  fill: var(--doto-progress-track, var(--doto-progress-track-default));
+}
+
+.doto-chart .doto-progress-fill {
+  fill: var(--doto-status-open);
+}
+
+.doto-chart .doto-burndown-line {
+  stroke: var(--doto-priority-medium);
 }
 
 .doto-chart-bar {
@@ -502,7 +583,8 @@
 
 .doto-list-item {
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid #e9ecef;
+  border-bottom: 1px solid var(--doto-border);
+  color: var(--doto-text);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -513,26 +595,14 @@
   border-bottom: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  .doto-list-item {
-    border-bottom-color: #4a5568;
-  }
-}
-
 .doto-list-id {
-  font-family: monospace;
+  font-family: var(--doto-font-mono);
   font-size: 0.85rem;
-  color: #6c757d;
-  background-color: #e9ecef;
+  color: var(--doto-chip-text);
+  background-color: var(--doto-tag-bg);
+  border: 1px solid var(--doto-border);
   padding: 0.125rem 0.375rem;
   border-radius: 3px;
-}
-
-@media (prefers-color-scheme: dark) {
-  .doto-list-id {
-    background-color: #4a5568;
-    color: #a0aec0;
-  }
 }
 
 .doto-list-title {
@@ -548,53 +618,49 @@
 
 .doto-list-status {
   font-size: 0.8rem;
-  color: #6c757d;
+  color: var(--doto-text-muted);
 }
 
 .doto-list-assignee {
   font-size: 0.85rem;
-  color: #0d6efd;
+  color: var(--doto-link);
 }
 
 .doto-list-empty,
 .doto-summary-empty {
-  color: #6c757d;
+  color: var(--doto-text-muted);
   font-style: italic;
   padding: 1rem;
   text-align: center;
 }
 
-/* Table format */
-.doto-table {
+/* Table and archive table formats */
+.doto-table,
+.doto-archive-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.9rem;
 }
 
 .doto-table th,
-.doto-table td {
+.doto-table td,
+.doto-archive-table th,
+.doto-archive-table td {
   padding: 0.5rem 0.75rem;
   text-align: left;
-  border-bottom: 1px solid #e9ecef;
+  border-bottom: 1px solid var(--doto-border);
+  color: var(--doto-text);
 }
 
-.doto-table th {
-  background-color: #f8f9fa;
+.doto-table th,
+.doto-archive-table th {
+  background-color: var(--doto-surface-alt);
+  color: var(--doto-text);
   font-weight: 600;
 }
 
-@media (prefers-color-scheme: dark) {
-  .doto-table th {
-    background-color: #2d3748;
-  }
-  .doto-table th,
-  .doto-table td {
-    border-bottom-color: #4a5568;
-  }
-}
-
 .doto-col-id {
-  font-family: monospace;
+  font-family: var(--doto-font-mono);
   font-size: 0.85rem;
 }
 
@@ -606,17 +672,16 @@
 
 /* Card styles */
 .doto-card {
-  border: 1px solid #e9ecef;
+  border: 1px solid var(--doto-border);
   border-radius: var(--doto-border-radius);
   padding: 0.75rem;
-  background-color: #ffffff;
+  background-color: var(--doto-surface);
+  color: var(--doto-text);
 }
 
-@media (prefers-color-scheme: dark) {
-  .doto-card {
-    background-color: #2d3748;
-    border-color: #4a5568;
-  }
+.doto-card.doto-overdue {
+  background-color: var(--doto-overdue-bg);
+  border-color: var(--doto-overdue-color);
 }
 
 .doto-card.doto-priority-low {
@@ -643,9 +708,9 @@
 }
 
 .doto-card-id {
-  font-family: monospace;
+  font-family: var(--doto-font-mono);
   font-size: 0.8rem;
-  color: #6c757d;
+  color: var(--doto-text-muted);
 }
 
 .doto-card-priority {
@@ -654,7 +719,9 @@
   text-transform: uppercase;
   padding: 0.125rem 0.375rem;
   border-radius: 3px;
-  background-color: #e9ecef;
+  background-color: var(--doto-tag-bg);
+  color: var(--doto-chip-text);
+  border: 1px solid var(--doto-border);
 }
 
 .doto-card-title {
@@ -667,7 +734,7 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   font-size: 0.8rem;
-  color: #6c757d;
+  color: var(--doto-text-muted);
 }
 
 .doto-card-assignee::before {
@@ -745,8 +812,9 @@
 .doto-kanban-column {
   flex: 1 0 14rem;
   min-width: 14rem;
-  background: #f6f8fa;
-  border: 1px solid #d0d7de;
+  background: var(--doto-surface);
+  border: 1px solid var(--doto-border-strong);
+  color: var(--doto-text);
   border-radius: 6px;
   padding: 0.5rem;
 }
@@ -757,10 +825,13 @@
   font-weight: 600;
   margin-bottom: 0.5rem;
   padding-bottom: 0.35rem;
-  border-bottom: 2px solid #d0d7de;
+  border-bottom: 2px solid var(--doto-border-strong);
+  color: var(--doto-text);
 }
 .doto-kanban-column-count {
-  background: #d0d7de;
+  background: var(--doto-tag-bg);
+  color: var(--doto-chip-text);
+  border: 1px solid var(--doto-border);
   border-radius: 999px;
   padding: 0 0.5rem;
   font-size: 0.8em;
@@ -772,19 +843,20 @@
   min-height: 2rem;
 }
 .doto-kanban-card {
-  background: #fff;
-  border: 1px solid #d0d7de;
-  border-left: 4px solid #0d6efd;
+  background: var(--doto-bg);
+  border: 1px solid var(--doto-border-strong);
+  border-left: 4px solid var(--doto-priority-medium);
+  color: var(--doto-text);
   border-radius: 6px;
   padding: 0.5rem;
   margin-bottom: 0.5rem;
   cursor: grab;
 }
-.doto-kanban-card.doto-priority-critical { border-left-color: #dc3545; }
-.doto-kanban-card.doto-priority-high { border-left-color: #fd7e14; }
-.doto-kanban-card.doto-priority-low { border-left-color: #6c757d; }
+.doto-kanban-card.doto-priority-critical { border-left-color: var(--doto-priority-critical); }
+.doto-kanban-card.doto-priority-high { border-left-color: var(--doto-priority-high); }
+.doto-kanban-card.doto-priority-low { border-left-color: var(--doto-priority-low); }
 .doto-kanban-card-dragging { opacity: 0.5; }
-.doto-kanban-dropzone-active { background: #e7f1ff; }
+.doto-kanban-dropzone-active { background: var(--doto-accent-bg); }
 .doto-kanban-card-header {
   display: flex;
   justify-content: space-between;
@@ -800,7 +872,7 @@
   flex-wrap: wrap;
   gap: 0.35rem;
   font-size: 0.8em;
-  color: #57606a;
+  color: var(--doto-text-muted);
 }
 
 /* ---- Calendar ---- */
@@ -808,6 +880,7 @@
   font-weight: 600;
   font-size: 1.1em;
   margin-bottom: 0.5rem;
+  color: var(--doto-text);
 }
 .doto-calendar-grid {
   width: 100%;
@@ -817,20 +890,24 @@
 .doto-calendar-weekday {
   text-align: center;
   padding: 0.35rem;
-  border-bottom: 2px solid #d0d7de;
+  border-bottom: 2px solid var(--doto-border-strong);
+  color: var(--doto-text);
 }
 .doto-calendar-day {
   vertical-align: top;
-  border: 1px solid #eaecef;
+  border: 1px solid var(--doto-border);
+  background-color: var(--doto-bg);
+  color: var(--doto-text);
   height: 4rem;
   padding: 0.2rem;
 }
-.doto-calendar-day-other { background: #f6f8fa; color: #8c959f; }
-.doto-calendar-day-has-tasks { background: #e7f1ff; }
+.doto-calendar-day-other { background: var(--doto-surface); color: var(--doto-text-muted); }
+.doto-calendar-day-has-tasks { background: var(--doto-accent-bg); }
 .doto-calendar-day-number {
   background: none;
   border: none;
   font: inherit;
+  color: inherit;
   cursor: pointer;
   padding: 0.1rem 0.3rem;
 }
@@ -838,8 +915,8 @@
 .doto-calendar-day-count {
   display: inline-block;
   margin-left: 0.25rem;
-  background: #0d6efd;
-  color: #fff;
+  background: var(--doto-priority-medium);
+  color: var(--doto-badge-fg);
   border-radius: 999px;
   font-size: 0.7em;
   padding: 0 0.4rem;
@@ -856,7 +933,7 @@
 .doto-calendar-task { font-size: 0.8em; padding: 0.1rem 0; }
 .doto-calendar-unscheduled { margin-top: 0.75rem; }
 .doto-calendar-unscheduled .doto-calendar-day-tasks { display: block; }
-.doto-calendar-unscheduled-title { font-weight: 600; }
+.doto-calendar-unscheduled-title { font-weight: 600; color: var(--doto-text); }
 
 /* ---- Email 3-pane ---- */
 .doto-email {
@@ -865,13 +942,15 @@
   grid-template-rows: 1fr 1fr;
   gap: 0.75rem;
   min-height: 20rem;
-  border: 1px solid #d0d7de;
+  border: 1px solid var(--doto-border-strong);
+  background-color: var(--doto-bg);
+  color: var(--doto-text);
   border-radius: 6px;
   padding: 0.5rem;
 }
 .doto-email-tree {
   grid-row: 1 / span 2;
-  border-right: 1px solid #eaecef;
+  border-right: 1px solid var(--doto-border);
   padding-right: 0.5rem;
   overflow-y: auto;
 }
@@ -882,13 +961,14 @@
   background: none;
   border: none;
   font: inherit;
+  color: var(--doto-text);
   text-align: left;
   padding: 0.35rem 0.4rem;
   cursor: pointer;
   border-radius: 4px;
 }
 .doto-email-tree-node:hover,
-.doto-email-tree-node-active { background: #e7f1ff; }
+.doto-email-tree-node-active { background: var(--doto-accent-bg); color: var(--doto-text); }
 .doto-email-main {
   grid-column: 2;
   grid-row: 1 / span 2;
@@ -902,7 +982,8 @@
   margin: 0;
   padding: 0;
   overflow-y: auto;
-  border: 1px solid #eaecef;
+  border: 1px solid var(--doto-border);
+  background-color: var(--doto-surface);
   border-radius: 4px;
   /* Approximate per-row height; declared on the plain (low-specificity)
    * selector so a child theme restyling .doto-email-list-item can override it
@@ -926,16 +1007,19 @@
   gap: 0.5rem;
   padding: 0.35rem 0.5rem;
   cursor: pointer;
-  border-bottom: 1px solid #eaecef;
+  border-bottom: 1px solid var(--doto-border);
+  color: var(--doto-text);
 }
 .doto-email-list-item:hover,
-.doto-email-list-item-selected { background: #e7f1ff; }
+.doto-email-list-item-selected { background: var(--doto-accent-bg); }
 .doto-email-list-item-filtered { display: none; }
 .doto-email-list-id { font-weight: 600; }
 .doto-email-list-title { flex: 1; }
-.doto-email-list-status { color: #57606a; font-size: 0.85em; }
+.doto-email-list-status { color: var(--doto-text-muted); font-size: 0.85em; }
 .doto-email-detail {
-  border: 1px solid #eaecef;
+  border: 1px solid var(--doto-border);
+  background-color: var(--doto-surface);
+  color: var(--doto-text);
   border-radius: 4px;
   padding: 0.5rem;
   overflow-y: auto;

@@ -128,6 +128,48 @@ class TestMergedSemanticPaletteWithoutCore:
             assert _merged_semantic_palette(app) is None
 
 
+class TestResolvePaletteFallbackWithoutNewThemeCoreApis:
+    """CI compatibility: works when doxtr_theme_core lacks resolve_container_colors."""
+
+    def test_fallback_resolver_produces_dark_safe_wcag_colors(self, doto_srcdir, make_app):
+        import builtins
+        import re
+        from types import ModuleType
+
+        from doxtr_doto.integration import resolve_doto_palette_colors
+
+        app = make_app(srcdir=doto_srcdir, buildername="latex")
+        app.config.doxtr_dark_mode = True
+        app.config.doxtr_semantic_palette = {
+            "primary": "#1B4F72",
+            "danger": "#E74C3C",
+            "warning": "#F39C12",
+            "secondary": "#78D8F0",
+            "success": "#66D98E",
+            "info": "#60D8F0",
+            "page": "#FFFFFF",
+        }
+
+        # Simulate an older doxtr_theme_core that exposes only core_config/utils equivalents.
+        legacy_core = ModuleType("doxtr_theme_core")
+        legacy_core.DOXTR_SEMANTIC_PALETTE = dict(app.config.doxtr_semantic_palette)  # type: ignore[attr-defined]
+        legacy_core.deep_update = lambda d, u: {**d, **u}  # type: ignore[attr-defined]
+
+        real_import = builtins.__import__
+
+        def fake_import(name, globals=None, locals=None, fromlist=(), level=0):
+            if name == "doxtr_theme_core":
+                return legacy_core
+            return real_import(name, globals, locals, fromlist, level)
+
+        with patch("builtins.__import__", side_effect=fake_import):
+            resolved = resolve_doto_palette_colors(app)
+
+        assert resolved["doto@bg"] == "#2D2D2D"
+        assert re.fullmatch(r"#[0-9A-F]{6}", resolved["doto@titlefg"])
+        assert re.fullmatch(r"#[0-9A-F]{6}", resolved["doto@critical"])
+
+
 class TestCoreLightPaletteSeam:
     """The seam is the single override point for the merged light palette.
 

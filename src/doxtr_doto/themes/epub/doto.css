@@ -1,9 +1,11 @@
 /* doto.css - epub theme for doto Sphinx extension */
-/* Optimized for e-readers with page-break control and minimal styling */
+/* Optimized for e-readers with page-break control and Doxtr EPUB tokens */
 
 /* Base task container */
 .doto {
-  border: 1px solid #ccc;
+  background-color: var(--dd-surface, #f8f9fa);
+  color: var(--dd-text, #212529);
+  border: 1px solid var(--dd-border, #dee2e6);
   margin: 1em 0;
   padding: 0.5em;
   page-break-inside: avoid;
@@ -11,30 +13,30 @@
 
 /* Priority border styling */
 .doto.doto-priority-low {
-  border-left: 3px solid #6c757d;
+  border-left: 3px solid var(--dd-secondary, #495057);
 }
 
 .doto.doto-priority-medium {
-  border-left: 3px solid #0d6efd;
+  border-left: 3px solid var(--dd-primary, #0b5ed7);
 }
 
 .doto.doto-priority-high {
-  border-left: 3px solid #fd7e14;
+  border-left: 3px solid var(--dd-warning, #9a4a00);
 }
 
 .doto.doto-priority-critical {
-  border-left: 3px solid #dc3545;
+  border-left: 3px solid var(--dd-danger, #b02a37);
 }
 
 /* Overdue styling */
 .doto.doto-overdue {
-  background-color: #fff5f5;
+  background-color: var(--dd-tint-danger, #fdecea);
 }
 
 /* Task header */
 .doto-header {
   font-weight: bold;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--dd-border, #dee2e6);
   padding-bottom: 0.25em;
   margin-bottom: 0.5em;
 }
@@ -42,7 +44,7 @@
 .doto-id {
   font-family: monospace;
   font-size: 0.85em;
-  color: #666;
+  color: var(--dd-text-muted, #495057);
 }
 
 .doto-title {
@@ -58,7 +60,7 @@
 /* Task metadata */
 .doto-meta {
   font-size: 0.85em;
-  color: #666;
+  color: var(--dd-text-muted, #495057);
   margin-bottom: 0.5em;
   page-break-inside: avoid;
 }
@@ -72,12 +74,13 @@
 }
 
 .doto-due.doto-overdue {
-  color: #dc3545;
+  color: var(--dd-danger, #b02a37);
   font-weight: bold;
 }
 
 .doto-tag {
-  background-color: #eee;
+  background-color: var(--dd-surface-alt, #e9ecef);
+  color: var(--dd-text, #212529);
   padding: 0.1em 0.3em;
   font-size: 0.8em;
   margin-right: 0.25em;
@@ -106,7 +109,7 @@
 
 .doto-list-item {
   padding: 0.5em 0;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--dd-border, #dee2e6);
   page-break-inside: avoid;
 }
 
@@ -117,7 +120,7 @@
 .doto-list-id {
   font-family: monospace;
   font-size: 0.85em;
-  color: #666;
+  color: var(--dd-text-muted, #495057);
 }
 
 .doto-list-title {
@@ -130,7 +133,7 @@
 }
 
 .doto-list-empty {
-  color: #666;
+  color: var(--dd-text-muted, #495057);
   font-style: italic;
 }
 
@@ -146,12 +149,13 @@
 .doto-table td {
   padding: 0.5em;
   text-align: left;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--dd-border, #dee2e6);
 }
 
 .doto-table th {
   font-weight: bold;
-  background-color: #f5f5f5;
+  background-color: var(--dd-surface-alt, #eef2f7);
+  color: var(--dd-text, #212529);
 }
 
 /* Cross-reference links */
@@ -161,14 +165,16 @@
 }
 
 .doto-broken-ref {
-  color: #dc3545;
+  color: var(--dd-danger, #b02a37);
 }
 
 /* Summary statistics */
 .doto-summary {
   margin: 1em 0;
   padding: 0.5em;
-  background-color: #f8f8f8;
+  background-color: var(--dd-surface, #f8f9fa);
+  color: var(--dd-text, #212529);
+  border: 1px solid var(--dd-border, #dee2e6);
   page-break-inside: avoid;
 }
 
@@ -189,36 +195,38 @@
 
 .doto-summary-stat-label {
   font-size: 0.85em;
-  color: #666;
+  color: var(--dd-text-muted, #495057);
 }
 
 .doto-summary-empty {
-  color: #666;
+  color: var(--dd-text-muted, #495057);
   font-style: italic;
 }
 
 /* Card styles for epub */
 .doto-card {
-  border: 1px solid #ddd;
+  background-color: var(--dd-surface, #f8f9fa);
+  color: var(--dd-text, #212529);
+  border: 1px solid var(--dd-border, #dee2e6);
   padding: 0.5em;
   margin-bottom: 0.5em;
   page-break-inside: avoid;
 }
 
 .doto-card.doto-priority-low {
-  border-left: 3px solid #6c757d;
+  border-left: 3px solid var(--dd-secondary, #495057);
 }
 
 .doto-card.doto-priority-medium {
-  border-left: 3px solid #0d6efd;
+  border-left: 3px solid var(--dd-primary, #0b5ed7);
 }
 
 .doto-card.doto-priority-high {
-  border-left: 3px solid #fd7e14;
+  border-left: 3px solid var(--dd-warning, #9a4a00);
 }
 
 .doto-card.doto-priority-critical {
-  border-left: 3px solid #dc3545;
+  border-left: 3px solid var(--dd-danger, #b02a37);
 }
 
 .doto-card-header {
@@ -228,7 +236,7 @@
 .doto-card-id {
   font-family: monospace;
   font-size: 0.8em;
-  color: #666;
+  color: var(--dd-text-muted, #495057);
 }
 
 .doto-card-priority {
@@ -242,5 +250,5 @@
 
 .doto-card-meta {
   font-size: 0.8em;
-  color: #666;
+  color: var(--dd-text-muted, #495057);
 }

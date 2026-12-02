@@ -17,6 +17,19 @@ import pytest
 core = pytest.importorskip("doxtr_pdf_theme_core")
 
 
+def _relative_luminance(hex_color: str) -> float:
+    clean = hex_color.lstrip("#")
+    r, g, b = (int(clean[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
+    linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in (r, g, b)]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def _contrast_ratio(color_a: str, color_b: str) -> float:
+    la = _relative_luminance(color_a)
+    lb = _relative_luminance(color_b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
 PALETTE = {
     "primary": "#1B4F72",
     "secondary": "#F39C12",
@@ -39,22 +52,49 @@ class TestResolveDotoPaletteColors:
 
         resolved = resolve_doto_palette_colors(app)
 
-        # Priority mapping: critical -> danger, high -> warning,
-        # medium -> primary, low -> secondary.
-        assert resolved["doto@critical"] == "#E74C3C"
-        assert resolved["doto@high"] == "#E67E22"
-        assert resolved["doto@medium"] == "#1B4F72"
-        assert resolved["doto@low"] == "#F39C12"
-
-        # Status mapping.
-        assert resolved["doto@open"] == "#28B463"
-        assert resolved["doto@inprogress"] == "#2E86C1"
-        assert resolved["doto@blocked"] == "#E74C3C"
-        assert resolved["doto@overdue"] == "#E74C3C"
-
-        # Box colors are derived (non-empty hex strings).
-        for key in ("doto@bg", "doto@border", "doto@titlebg", "doto@titlefg"):
+        # Box & chart colors are derived (non-empty hex strings).
+        for key in (
+            "doto@bg",
+            "doto@border",
+            "doto@titlebg",
+            "doto@titlefg",
+            "doto@text",
+            "doto@label",
+            "doto@chartaxis",
+            "doto@charttrack",
+            "doto@chartaccent",
+            "doto@chartfill",
+        ):
             assert resolved[key].startswith("#")
+
+        # Contrast-safe semantic mappings: medium (#1B4F72) already meets >=4.5 on surface.
+        assert resolved["doto@medium"] == "#1B4F72"
+        assert resolved["doto@critical"] == resolved["doto@blocked"] == resolved["doto@overdue"]
+        assert resolved["doto@low"] == resolved["doto@done"]
+        assert resolved["doto@high"] != resolved["doto@critical"]
+        assert resolved["doto@open"] != resolved["doto@inprogress"]
+
+        # Every foreground/priority/status/label rendered inside doto@bg meets >= 4.5:1.
+        box_bg = resolved["doto@bg"]
+        for fg_key in (
+            "doto@text",
+            "doto@label",
+            "doto@low",
+            "doto@medium",
+            "doto@high",
+            "doto@critical",
+            "doto@open",
+            "doto@inprogress",
+            "doto@blocked",
+            "doto@done",
+            "doto@overdue",
+        ):
+            assert _contrast_ratio(resolved[fg_key], box_bg) >= 4.5, (
+                f"{fg_key} ({resolved[fg_key]}) on doto@bg ({box_bg})"
+            )
+        assert _contrast_ratio(resolved["doto@titlefg"], resolved["doto@titlebg"]) >= 4.5
+        assert _contrast_ratio(resolved["doto@chartaccent"], PALETTE["page"]) >= 4.5
+        assert _contrast_ratio(resolved["doto@chartfill"], PALETTE["page"]) >= 4.5
 
     def test_resolves_brand_keys_from_core_with_partial_user_config(self, doto_srcdir, make_app):
         # Regression: brand keys (primary, danger, ...) are supplied by the
@@ -71,12 +111,73 @@ class TestResolveDotoPaletteColors:
 
         resolved = resolve_doto_palette_colors(app)
 
-        # medium -> primary and critical -> danger resolve to the CORE defaults
-        # even though the user config never defined them.
+        app_default = make_app(srcdir=doto_srcdir, buildername="latex")
+        app_default.config.doxtr_theme_defaults = {}
+        app_default.config.doxtr_semantic_palette = {}
+        default_resolved = resolve_doto_palette_colors(app_default)
+
+        # medium -> primary resolves to CORE default (which passes >= 4.5 on surface).
         assert resolved["doto@medium"] == DOXTR_SEMANTIC_PALETTE["primary"].upper()
-        assert resolved["doto@critical"] == DOXTR_SEMANTIC_PALETTE["danger"].upper()
-        # high -> warning picks up the user override.
-        assert resolved["doto@high"] == "#ABCDEF"
+        # critical & high meet WCAG AA on doto@bg and user warning override diverges from default.
+        assert _contrast_ratio(resolved["doto@critical"], resolved["doto@bg"]) >= 4.5
+        assert _contrast_ratio(resolved["doto@high"], resolved["doto@bg"]) >= 4.5
+        assert resolved["doto@high"] != default_resolved["doto@high"]
+
+    def test_dark_mode_uses_dark_container_surface_and_wcag_foregrounds(
+        self, doto_srcdir, make_app
+    ):
+        from doxtr_doto.integration import resolve_doto_palette_colors
+
+        for attr_cfg in (
+            {"doxtr_dark_mode": True},
+            {"doxtr_color_scheme": "dark"},
+        ):
+            app = make_app(srcdir=doto_srcdir, buildername="latex")
+            for k, v in attr_cfg.items():
+                setattr(app.config, k, v)
+            app.config.doxtr_theme_defaults = {
+                "semantic_palette": {
+                    "primary": "#5B21B6",
+                    "secondary": "#1D4ED8",
+                    "page": "#FFFFFF",
+                    "surface": "#FAF8FC",
+                    "surface_alt": "#F2ECF9",
+                    "dark": {
+                        "primary": "#C4B5FD",
+                        "secondary": "#60A5FA",
+                        "info": "#60A5FA",
+                        "success": "#4ADE80",
+                        "warning": "#FBBF24",
+                        "danger": "#F87171",
+                        "page": "#111015",
+                        "surface": "#1A1721",
+                        "surface_alt": "#241F2E",
+                        "border": "#362F45",
+                        "text": "#F3F1F8",
+                        "text_muted": "#B6AFC7",
+                    },
+                }
+            }
+
+            resolved = resolve_doto_palette_colors(app)
+            assert _relative_luminance(resolved["doto@bg"]) < 0.15
+            assert resolved["doto@bg"] == "#1A1721"
+            assert resolved["doto@titlebg"] == "#C4B5FD"
+            for fg_key in (
+                "doto@text",
+                "doto@label",
+                "doto@low",
+                "doto@medium",
+                "doto@high",
+                "doto@critical",
+                "doto@open",
+                "doto@inprogress",
+                "doto@blocked",
+                "doto@done",
+                "doto@overdue",
+            ):
+                assert _contrast_ratio(resolved[fg_key], resolved["doto@bg"]) >= 4.5
+            assert _contrast_ratio(resolved["doto@titlefg"], resolved["doto@titlebg"]) >= 4.5
 
 
 class TestMergedSemanticPalette:
@@ -150,7 +251,8 @@ class TestApplySemanticColors:
         assert preamble.index("\\usepackage{doto}") < preamble.index(
             "% doto semantic palette overrides"
         )
-        assert "\\definecolor{doto@critical}{HTML}{E74C3C}" in preamble
+        assert "\\definecolor{doto@critical}{HTML}{" in preamble
+        assert "\\definecolor{doto@bg}{HTML}{" in preamble
 
     def test_no_duplicate_injection(self, doto_srcdir, make_app):
         from doxtr_doto.integration import apply_doxtr_semantic_colors

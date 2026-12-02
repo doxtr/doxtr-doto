@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from sphinx.application import Sphinx
     from sphinx.environment import BuildEnvironment
 
-__version__ = "0.5.0"
+__version__ = "0.5.1"
 
 __all__ = ["setup", "task_hooks", "__version__"]
 
@@ -169,10 +169,12 @@ def setup(app: Sphinx) -> dict[str, Any]:
     app.connect("builder-inited", _add_custom_css_files)
     app.connect("config-inited", _setup_latex_preamble)
     # Feature 3: derive doto LaTeX colors from the doxtr semantic palette when
-    # doxtr-pdf-theme-core is active. Connected after _setup_latex_theme so the
-    # color overrides are appended *after* the \usepackage{doto} line (xcolor
-    # lets the later \definecolor win). No-op when the core/palette is absent.
-    app.connect("config-inited", _apply_doxtr_semantic_colors)
+    # doxtr-pdf-theme-core is active. Priority 950 runs after doxtr_theme_core
+    # (800), child PDF themes (850), and doxtr_pdf_theme_core (900), as well as
+    # _setup_latex_theme (500) which injected \usepackage{doto}, so the emitted
+    # \definecolor{doto@*} overrides reflect the final brand, dark mode, page
+    # adaptation, and WCAG contrast enforcement.
+    app.connect("config-inited", _apply_doxtr_semantic_colors, priority=950)
     app.connect("build-finished", _export_tasks_json)
 
     # Warn about overdue tasks (after archive processing)

@@ -13,6 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+## [0.5.1] - 2026-12-02
+
+### Fixed
+
+- **Dark-mode HTML/PDF/EPUB doto card backgrounds and WCAG contrast.**
+  Resolved theme-core container surface and foreground colors cleanly in dark
+  mode across `doto.css`, `doto-minimal.css`, EPUB stylesheets, and LaTeX
+  overrides via centralized `doxtr-theme-core` WCAG helpers (with safe
+  fallbacks for older core releases).
+
 ## [0.5.0] - 2026-11-30
 
 ### Added

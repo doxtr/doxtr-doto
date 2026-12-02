@@ -29,17 +29,19 @@ __all__ = [
 #: Mapping of doto LaTeX color macro names (the ``doto@<name>`` colors defined
 #: in ``themes/latex/doto.sty``) to ``dd:`` palette expressions. When
 #: ``doxtr-pdf-theme-core`` is active these are resolved against the project's
-#: semantic palette and emitted as ``\definecolor`` overrides into the LaTeX
-#: preamble, so the doto macros pick up theme-derived colors instead of the
-#: hardcoded defaults baked into ``doto.sty``.
+#: active semantic palette and WCAG-checked container combination, then emitted as
+#: ``\definecolor`` overrides into the LaTeX preamble so the doto macros pick up
+#: theme-derived, dark/light-aware colors instead of the hardcoded defaults baked
+#: into ``doto.sty``.
 #:
 #: Sensible semantic mapping:
 #:   - priorities: critical -> danger, high -> warning, medium -> primary,
 #:     low -> secondary
 #:   - statuses:   open -> success, in-progress -> info, blocked -> danger,
 #:     done -> secondary, overdue -> danger
-#:   - box:        background -> a light tint of primary, border -> primary,
-#:     title bar -> primary (darkened), title text -> contrast on the title bar
+#:   - box:        background -> surface, border -> border,
+#:     title bar -> primary, title text -> contrast on the title bar,
+#:     body text -> text, muted labels -> text_muted
 DOTO_COLOR_EXPRESSIONS: dict[str, str] = {
     # Priority colors
     "doto@low": "dd:secondary",
@@ -53,12 +55,12 @@ DOTO_COLOR_EXPRESSIONS: dict[str, str] = {
     "doto@done": "dd:secondary",
     "doto@overdue": "dd:danger",
     # Box colors
-    "doto@bg": "dd:primary:lighten:88",
-    "doto@border": "dd:primary:lighten:40",
-    "doto@titlebg": "dd:primary:darken:10",
-    "doto@titlefg": "dd:primary:contrast:fg:primary",
-    "doto@text": "dd:primary:darken:45",
-    "doto@label": "dd:primary:darken:25",
+    "doto@bg": "dd:surface",
+    "doto@border": "dd:border",
+    "doto@titlebg": "dd:primary",
+    "doto@titlefg": "dd:primary:contrast:fg:page",
+    "doto@text": "dd:text",
+    "doto@label": "dd:text_muted",
 }
 
 
@@ -305,50 +307,278 @@ def _merged_semantic_palette(app: Sphinx) -> dict[str, str] | None:
     return merged
 
 
-def resolve_doto_palette_colors(app: Sphinx) -> dict[str, str]:
-    r"""Resolve doto's ``dd:`` color expressions against the semantic palette.
+def _is_dark_mode_enabled(config: Any) -> bool:
+    """Return True when the Sphinx configuration enables dark mode."""
+    raw_scheme = str(getattr(config, "doxtr_color_scheme", "auto") or "auto").strip().lower()
+    if raw_scheme == "dark":
+        return True
+    if raw_scheme == "light":
+        return False
+    dark_flag = getattr(config, "doxtr_dark_mode", False)
+    if isinstance(dark_flag, bool):
+        return dark_flag
+    if isinstance(dark_flag, int):
+        return bool(dark_flag)
+    return str(dark_flag).strip().lower() not in {"", "0", "false", "no", "none", "off"}
 
-    Uses ``doxtr_pdf_theme_core.utils.resolve_color`` (the ``dd:`` expression
-    system) to turn each entry of :data:`DOTO_COLOR_EXPRESSIONS` into a static
-    hex color. Resolution runs against the core's three-tier merged light
-    palette (core defaults -> theme defaults -> user config, see
-    :func:`_merged_semantic_palette`), not ``config.doxtr_semantic_palette``
-    alone, so brand keys such as ``primary`` and ``danger`` supplied by the
-    core/theme are available even when the user only overrides a few keys.
-    Degrades gracefully: returns an empty dict when the core is not importable.
+
+def _resolve_wcag_settings(config: Any) -> tuple[float, bool]:
+    """Return ``(wcag_level, color_debug)`` from Sphinx config with AA fallback."""
+    raw_lvl = getattr(config, "_doxtr_resolved_wcag_level", None)
+    if raw_lvl is None:
+        raw_lvl = getattr(config, "doxtr_wcag_level", None)
+    if raw_lvl is None:
+        raw_globals = getattr(config, "doxtr_globals", None)
+        if isinstance(raw_globals, dict):
+            light_globals = raw_globals.get("light")
+            if isinstance(light_globals, dict):
+                raw_lvl = light_globals.get("wcag_level")
+    try:
+        wcag_level = float(raw_lvl) if raw_lvl is not None else 4.5
+    except (TypeError, ValueError):
+        wcag_level = 4.5
+    color_debug = bool(getattr(config, "doxtr_wcag_color_debug", False))
+    return wcag_level, color_debug
+
+
+def _upper_hex(value: str) -> str:
+    return (
+        f"#{value.lstrip('#').upper()}"
+        if isinstance(value, str) and value.startswith("#")
+        else str(value)
+    )
+
+
+def _resolve_container_colors_fallback(
+    palette: dict[str, str],
+    *,
+    is_dark: bool,
+    wcag_level: float,
+    color_debug: bool,
+) -> dict[str, str]:
+    """Fallback container color resolver when older ``doxtr-theme-core`` lacks ``resolve_container_colors``."""
+    page_default = "#242424" if is_dark else "#FFFFFF"
+    surface_default = "#2D2D2D" if is_dark else "#F8FAFC"
+    surface_alt_default = "#363636" if is_dark else "#EEF2F7"
+    border_default = "#454545" if is_dark else "#CBD5E1"
+    text_default = "#F3F4F6" if is_dark else "#111827"
+    muted_default = "#A3A3A3" if is_dark else "#475569"
+
+    page = str(palette.get("page") or page_default)
+    bg = str(palette.get("surface") or surface_default)
+    bg_alt = str(palette.get("surface_alt") or surface_alt_default)
+    border = str(palette.get("border") or border_default)
+    header_bg = str(palette.get("primary") or ("#78B4F0" if is_dark else "#183060"))
+    raw_text = str(palette.get("text") or text_default)
+    raw_muted = str(palette.get("text_muted") or muted_default)
+
+    contrast_fn: Any = None
+    try:
+        from doxtr_theme_core import get_highest_contrast_color as _ghc
+
+        contrast_fn = _ghc
+    except ImportError:
+        try:
+            from doxtr_pdf_theme_core.utils import get_highest_contrast_color as _ghc_pdf
+
+            contrast_fn = _ghc_pdf
+        except ImportError:
+            contrast_fn = None
+
+    def _check_fg(fg: str, surface: str) -> str:
+        if contrast_fn is None:
+            return fg
+        res = contrast_fn(
+            fg,
+            surface,
+            target="foreground",
+            wcag_level=wcag_level,
+            color_debug=color_debug,
+        )
+        return str(res) if isinstance(res, str) and res.startswith("#") else fg
+
+    resolved: dict[str, str] = {
+        "page": page,
+        "bg": bg,
+        "bg_alt": bg_alt,
+        "border": border,
+        "header_bg": header_bg,
+        "header_fg": _check_fg(page, header_bg),
+        "text": _check_fg(raw_text, bg),
+        "text_muted": _check_fg(raw_muted, bg),
+    }
+    for key in ("primary", "secondary", "accent", "info", "success", "warning", "danger"):
+        raw_val = str(palette.get(key) or header_bg)
+        resolved[key] = _check_fg(raw_val, bg)
+    return resolved
+
+
+_DEFAULT_CORE_LIGHT_PALETTE_SEAM = _core_light_palette_defaults
+
+
+def _resolve_effective_palette(app: Sphinx) -> tuple[dict[str, str], bool] | None:
+    """Resolve the active (light or dark) semantic palette for *app*."""
+    light_palette = _merged_semantic_palette(app)
+    if not light_palette:
+        return None
+
+    config = app.config
+    is_dark = _is_dark_mode_enabled(config)
+
+    # Prefer the core-published active palette (already brand-merged, dark-mode
+    # switched, and page-adapted) unless a test swapped _core_light_palette_defaults.
+    if _core_light_palette_defaults is _DEFAULT_CORE_LIGHT_PALETTE_SEAM:
+        active_raw = getattr(config, "doxtr_active_semantic_palette", None)
+        if isinstance(active_raw, dict) and active_raw:
+            return {
+                str(k): str(v) for k, v in active_raw.items() if k != "dark" and isinstance(v, str)
+            }, is_dark
+
+    if not is_dark:
+        return light_palette, False
+
+    theme_raw = getattr(config, "doxtr_theme_defaults", None) or {}
+    theme_pal = theme_raw.get("semantic_palette", {}) if isinstance(theme_raw, dict) else {}
+    theme_dark = dict(theme_pal.get("dark", {})) if isinstance(theme_pal.get("dark"), dict) else {}
+    user_raw = getattr(config, "doxtr_semantic_palette", None) or {}
+    user_dark = (
+        dict(user_raw.get("dark", {}))
+        if isinstance(user_raw, dict) and isinstance(user_raw.get("dark"), dict)
+        else {}
+    )
+    extra_dark = dict(getattr(config, "doxtr_dark_semantic_palette", None) or {})
+    dark_overrides: dict[str, str] = {
+        **{str(k): str(v) for k, v in theme_dark.items() if isinstance(v, str)},
+        **{str(k): str(v) for k, v in user_dark.items() if isinstance(v, str)},
+        **{str(k): str(v) for k, v in extra_dark.items() if isinstance(v, str)},
+    }
+    strategy = str(getattr(config, "doxtr_dark_mode_strategy", "auto") or "auto")
+
+    try:
+        from doxtr_theme_core import compute_dark_palette
+
+        computed = compute_dark_palette(light_palette, dark_overrides, strategy=strategy)
+        return {str(k): str(v) for k, v in computed.items() if isinstance(v, str)}, True
+    except ImportError:
+        try:
+            from doxtr_pdf_theme_core.utils import hex_dark_invert
+        except ImportError:
+            hex_dark_invert = None
+        dark_pal: dict[str, str] = {}
+        for k, v in light_palette.items():
+            if k == "page":
+                continue
+            inv = hex_dark_invert(v) if (hex_dark_invert and v.startswith("#")) else v
+            dark_pal[k] = str(inv or v)
+        dark_pal["page"] = "#242424"
+        dark_pal.update(dark_overrides)
+        return dark_pal, True
+
+
+def resolve_doto_palette_colors(app: Sphinx) -> dict[str, str]:
+    r"""Resolve doto's LaTeX colors against the active theme palette with WCAG checking.
+
+    Honors light and dark mode (via ``doxtr_active_semantic_palette`` /
+    ``doxtr_color_scheme`` / ``doxtr_dark_mode``) and delegates container
+    foreground/background/header contrast enforcement to
+    ``doxtr_theme_core.resolve_container_colors`` (falling back gracefully when
+    an older core is installed). Degrades gracefully to ``{}`` when no core is
+    importable.
 
     Args:
         app: Sphinx application instance.
 
     Returns:
-        Mapping of doto color macro name (e.g. ``doto@critical``) to a resolved
-        hex color string (e.g. ``#E74C3C``). Empty when unavailable.
+        Mapping of doto color macro name (e.g. ``doto@bg``, ``doto@critical``)
+        to a WCAG-checked uppercase ``#RRGGBB`` hex color string. Empty when unavailable.
     """
-    palette = _merged_semantic_palette(app)
-    if not palette:
+    effective = _resolve_effective_palette(app)
+    if effective is None:
         return {}
+    palette, is_dark = effective
+    wcag_level, color_debug = _resolve_wcag_settings(app.config)
+
+    page_hex = palette.get("page")
+    eff_is_dark: bool | None = (
+        None if (isinstance(page_hex, str) and page_hex.startswith("#")) else is_dark
+    )
 
     try:
-        from doxtr_theme_core import resolve_color
-    except ImportError:
-        try:
-            from doxtr_pdf_theme_core.utils import resolve_color
-        except ImportError:
-            return {}
+        from doxtr_theme_core import resolve_container_colors
 
-    page_bg = palette.get("page", "#FFFFFF")
+        container_raw = resolve_container_colors(
+            palette,
+            bg_key="surface",
+            bg_alt_key="surface_alt",
+            header_bg_key="primary",
+            border_key="border",
+            is_dark=eff_is_dark,
+            wcag_level=wcag_level,
+            color_debug=color_debug,
+        )
+        container = {str(k): str(v) for k, v in container_raw.items()}
+    except (ImportError, AttributeError):
+        container = _resolve_container_colors_fallback(
+            palette,
+            is_dark=is_dark,
+            wcag_level=wcag_level,
+            color_debug=color_debug,
+        )
 
-    resolved: dict[str, str] = {}
-    for macro_name, expr in DOTO_COLOR_EXPRESSIONS.items():
-        try:
-            color = resolve_color(expr, palette, page_bg, "", {}, {}, {}, {})
-        except Exception:
-            # Never let a color-resolution edge case break the build; the
-            # doto.sty default for this macro remains in effect.
-            continue
-        if isinstance(color, str) and color.startswith("#"):
-            resolved[macro_name] = color
-    return resolved
+    page_bg = container["page"]
+    try:
+        from doxtr_theme_core import ensure_contrast_fg
+
+        chart_accent = str(
+            ensure_contrast_fg(
+                container["primary"],
+                page_bg,
+                wcag_level=wcag_level,
+                color_debug=color_debug,
+            )
+        )
+        chart_fill = str(
+            ensure_contrast_fg(
+                container["success"],
+                page_bg,
+                wcag_level=wcag_level,
+                color_debug=color_debug,
+            )
+        )
+    except (ImportError, AttributeError):
+        chart_accent = container["primary"]
+        chart_fill = container["success"]
+
+    mapping = {
+        # Priority colors (must stay legible on doto@bg)
+        "doto@low": container["secondary"],
+        "doto@medium": container["primary"],
+        "doto@high": container["warning"],
+        "doto@critical": container["danger"],
+        # Status colors (must stay legible on doto@bg)
+        "doto@open": container["success"],
+        "doto@inprogress": container["info"],
+        "doto@blocked": container["danger"],
+        "doto@done": container["secondary"],
+        "doto@overdue": container["danger"],
+        # Box & typography colors
+        "doto@bg": container["bg"],
+        "doto@border": container["border"],
+        "doto@titlebg": container["header_bg"],
+        "doto@titlefg": container["header_fg"],
+        "doto@text": container["text"],
+        "doto@label": container["text_muted"],
+        # Minimal LaTeX theme & native TikZ chart colors
+        "doto@accent": container["accent"],
+        "doto@muted": container["text_muted"],
+        "doto@chartaxis": container["border"],
+        "doto@charttrack": container["bg_alt"],
+        "doto@chartaccent": chart_accent,
+        "doto@chartfill": chart_fill,
+    }
+    return {
+        k: _upper_hex(v) for k, v in mapping.items() if isinstance(v, str) and v.startswith("#")
+    }
 
 
 def build_doto_color_preamble(resolved: dict[str, str]) -> str:

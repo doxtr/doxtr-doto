@@ -24,8 +24,8 @@
 #}
 {%- macro render_cell(data) -%}
 {%- set inner %}
-{%- if data.show_icon and data.icon_class %}<i class="doto-list-icon {{ data.icon_class }}" aria-hidden="true"></i>{% endif -%}
-{%- if data.show_text and data.value %}{% if data.sr_only %}<span class="doto-sr-only">{{ data.value }}</span>{% else %}{% if data.show_icon and data.icon_class %} {% endif %}{{ data.value }}{% endif %}{% endif -%}
+{%- if data.show_icon and data.icon_svg %}{{ data.icon_svg | safe }}{%- elif data.show_icon and data.icon_class %}<i class="doto-list-icon {{ data.icon_class }}" aria-hidden="true"></i>{% endif -%}
+{%- if data.show_text and data.value %}{% if data.sr_only %}<span class="doto-sr-only">{{ data.value }}</span>{% else %}{% if data.show_icon and (data.icon_svg or data.icon_class) %} {% endif %}{{ data.value }}{% endif %}{% endif -%}
 {%- endset -%}
 {%- if data.href %}<a class="doto-list-link" href="{{ data.href }}"{% if data.title %} title="{{ data.title }}"{% endif %}>{{ inner | safe }}</a>
 {%- elif data.title %}<span title="{{ data.title }}">{{ inner | safe }}</span>

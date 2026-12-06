@@ -155,6 +155,60 @@ PRIORITY_FA_LATEX: dict[str, str] = {
 }
 
 
+def _svg_icon(inner: str) -> str:
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" '
+        'class="doto-list-icon doto-list-icon-svg" width="13" height="13" '
+        'viewBox="0 0 16 16" fill="none" stroke="currentColor" '
+        'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" '
+        f'aria-hidden="true">{inner}</svg>'
+    )
+
+
+#: Self-contained monochrome SVG icons emitted for EPUB list tables (no FontAwesome needed).
+_EPUB_ICON_SVGS: dict[str, str] = {
+    "fa-solid fa-hashtag": _svg_icon('<path d="M3 6h10M3 10h10M6.5 2.5L5 13.5M11 2.5L9.5 13.5"/>'),
+    "fa-solid fa-user": _svg_icon(
+        '<circle cx="8" cy="5.2" r="2.7"/><path d="M3 14c0-2.6 2.2-4.2 5-4.2s5 1.6 5 4.2"/>'
+    ),
+    "fa-solid fa-calendar-day": _svg_icon(
+        '<rect x="2" y="3" width="12" height="11" rx="1.5"/>'
+        '<path d="M5 1.8v2.4M11 1.8v2.4M2 6.5h12"/>'
+        '<rect x="5" y="9" width="2.5" height="2.5" fill="currentColor" stroke="none"/>'
+    ),
+    "fa-solid fa-calendar-plus": _svg_icon(
+        '<rect x="2" y="3" width="12" height="11" rx="1.5"/>'
+        '<path d="M5 1.8v2.4M11 1.8v2.4M2 6.5h12M8 8.3v3.4M6.3 10h3.4"/>'
+    ),
+    "fa-solid fa-calendar-check": _svg_icon(
+        '<rect x="2" y="3" width="12" height="11" rx="1.5"/>'
+        '<path d="M5 1.8v2.4M11 1.8v2.4M2 6.5h12M5.5 10.2l1.8 1.8 3.2-3.4"/>'
+    ),
+    "fa-solid fa-tags": _svg_icon(
+        '<path d="M2.5 8.2V3h5.2l5.6 5.6-5.2 5.2L2.5 8.2z"/>'
+        '<circle cx="5.4" cy="5.8" r="1" fill="currentColor" stroke="none"/>'
+    ),
+    "fa-solid fa-link": _svg_icon(
+        '<path d="M6.5 9.5l3-3M9.5 4.8l1.2-1.2a2.2 2.2 0 113.1 3.1l-1.5 1.5"/>'
+        '<path d="M6.5 11.2l-1.2 1.2a2.2 2.2 0 11-3.1-3.1l1.5-1.5"/>'
+    ),
+    "fa-solid fa-flag": _svg_icon('<path d="M3.5 2.5v11.5M3.5 3h8l-1.8 2.8 1.8 2.7h-8"/>'),
+    "fa-solid fa-circle-dot": _svg_icon(
+        '<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/>'
+    ),
+    "fa-regular fa-circle": _svg_icon('<circle cx="8" cy="8" r="5.5"/>'),
+    "fa-solid fa-spinner": _svg_icon('<path d="M8 2.5a5.5 5.5 0 105.5 5.5"/>'),
+    "fa-solid fa-ban": _svg_icon('<circle cx="8" cy="8" r="5.5"/><path d="M4.2 4.2l7.6 7.6"/>'),
+    "fa-solid fa-circle-check": _svg_icon(
+        '<circle cx="8" cy="8" r="5.5"/><path d="M5.4 8.2l1.9 1.9 3.4-3.7"/>'
+    ),
+    "fa-solid fa-angle-down": _svg_icon('<path d="M4 6.2l4 4 4-4"/>'),
+    "fa-solid fa-equals": _svg_icon('<path d="M3.5 6h9M3.5 10h9"/>'),
+    "fa-solid fa-angle-up": _svg_icon('<path d="M4 9.8l4-4 4 4"/>'),
+    "fa-solid fa-angles-up": _svg_icon('<path d="M4 11.2l4-3.6 4 3.6M4 6.8l4-3.6 4 3.6"/>'),
+}
+
+
 def _resolve_list_icon_mode(node: Any, app: Any) -> str:
     """Resolve the effective icon mode for a task list.
 
@@ -1012,7 +1066,13 @@ def _render_cell_data(
         app = getattr(self.builder, "app", None)
         value, xlink_href = resolve_field_value(app, value)
 
-    fa_class = _list_icon_html(col, value, icons) if mode in ("icon", "icon-text") else None
+    fa_class = (
+        _list_icon_html(col, value, icons) if (mode in ("icon", "icon-text") and value) else None
+    )
+    is_epub = (
+        str(getattr(getattr(self, "builder", None), "name", "") or "").lower().startswith("epub")
+    )
+    icon_svg = _EPUB_ICON_SVGS.get(fa_class) if (is_epub and fa_class) else None
 
     # Compose visibility flags per mode, mirroring the previous Python markup.
     if mode == "icon" and fa_class and value:
@@ -1035,6 +1095,7 @@ def _render_cell_data(
     return {
         "value": value,
         "icon_class": fa_class,
+        "icon_svg": icon_svg,
         "show_icon": show_icon,
         "show_text": show_text,
         "sr_only": sr_only,

@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+## [0.5.2] - 2026-12-06
+
+### Added & Fixed
+
+- **EPUB3 visual parity with HTML.** Register EPUB theme stylesheets (`doto.css` and `doto-minimal.css`) onto Sphinx static asset paths cleanly and port task card, board, list, calendar, static email, KPI summary, and Apple-Books-safe table styles.
+- **Inline SVG table icons & dark-mode chart tokens.** Emit monochrome inline SVG icons in EPUB list tables instead of external FontAwesome `<i>` tags (suppressing icons in empty cells), use CSS theme variables in SVG charts for dark mode legibility, and fix XHTML boolean attributes for strict EPUB3 XML compliance.
+
 ## [0.5.1] - 2026-12-02
 
 ### Fixed

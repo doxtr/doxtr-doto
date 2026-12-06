@@ -236,3 +236,89 @@ class TestEpubSummary:
         assert content is not None
         # Summary should show totals
         assert "doto-summary" in content or "Total" in content or "2" in content
+
+
+class TestEpubCssAndSvgParity:
+    """Verify EPUB CSS bundling, inline SVG table icons, and dark-mode chart tokens."""
+
+    def test_epub_bundles_and_links_doto_css_default_and_minimal(self, tmp_path):
+        import zipfile
+
+        from sphinx.application import Sphinx
+
+        for idx, (theme_opt, css_name) in enumerate(
+            [("default", "doto.css"), ("minimal", "doto-minimal.css")]
+        ):
+            src = tmp_path / f"src_{idx}"
+            out = tmp_path / f"out_{idx}"
+            src.mkdir()
+            (src / "conf.py").write_text(
+                f"""
+extensions = ['doxtr_doto']
+master_doc = 'index'
+epub_basename = 'book_{idx}'
+doto_epub_theme = '{theme_opt}'
+""",
+                encoding="utf-8",
+            )
+            (src / "index.rst").write_text(
+                "EPUB\n====\n\n.. doto:: Task\n   :id: EP-1\n",
+                encoding="utf-8",
+            )
+            Sphinx(
+                str(src), str(src), str(out), str(tmp_path / f"dt_{idx}"), buildername="epub"
+            ).build()
+            with zipfile.ZipFile(out / f"book_{idx}.epub") as zf:
+                names = zf.namelist()
+                assert f"_static/{css_name}" in names
+                idx_xhtml = zf.read("index.xhtml").decode("utf-8")
+                assert css_name in idx_xhtml
+
+    def test_epub_table_uses_inline_svg_icons_and_calendar_shows_tasks(self, sphinx_build_epub):
+        import xml.etree.ElementTree as ET
+
+        out, content = sphinx_build_epub(
+            ".. doto:: Ship EPUB overhaul\n"
+            "   :id: EP-10\n"
+            "   :priority: high\n"
+            "   :status: in-progress\n"
+            "   :assignee: alice\n"
+            "   :due: 2026-08-15\n\n"
+            ".. doto:: Unassigned empty cell test\n"
+            "   :id: EP-11\n"
+            "   :priority: low\n"
+            "   :status: open\n\n"
+            ".. doto-list::\n"
+            "   :format: table\n"
+            "   :columns: id, title, assignee, priority, status, due\n\n"
+            ".. doto-list::\n"
+            "   :format: calendar\n\n"
+            ".. doto-summary::\n"
+            "   :group-by: status, priority\n"
+            "   :show-chart: true\n"
+            "   :chart-type: bar\n"
+        )
+        assert content is not None
+        root = ET.fromstring(content.encode("utf-8"))
+        # Empty assignee cell for EP-11 must not render an orphan SVG icon
+        assignee_cells = [
+            el
+            for el in root.iter()
+            if el.tag.endswith("td") and "doto-col-assignee" in el.attrib.get("class", "")
+        ]
+        assert len(assignee_cells) == 2
+        assert any(any(c.tag.endswith("svg") for c in td.iter()) for td in assignee_cells)
+        assert any(not any(c.tag.endswith("svg") for c in td.iter()) for td in assignee_cells)
+        assert "doto.css" in content
+        assert (out / "_static" / "doto.css").is_file()
+        assert "doto-list-icon-svg" in content
+        assert "fa-solid fa-" not in content
+        assert 'fill="var(--dd-text' in content
+        assert 'fill="var(--dd-text-muted' in content
+        assert 'stroke="var(--dd-border' in content
+        assert "EP-10: Ship EPUB overhaul" in content
+
+        doto_css = (out / "_static" / "doto.css").read_text(encoding="utf-8")
+        assert ".doto-calendar-day-tasks" in doto_css
+        assert "display: block;" in doto_css
+        assert "-webkit-text-fill-color:" in doto_css

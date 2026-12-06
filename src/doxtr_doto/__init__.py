@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from sphinx.application import Sphinx
     from sphinx.environment import BuildEnvironment
 
-__version__ = "0.5.1"
+__version__ = "0.5.2"
 
 __all__ = ["setup", "task_hooks", "__version__"]
 
@@ -448,11 +448,13 @@ def _add_epub_css(app: Sphinx) -> None:
     # Check for project custom themes first
     discovered = _discover_project_themes(app)
     if discovered["epub"]:
-        # Use CSS files from project's _doto/epub/
-        epub_css_files = list(getattr(app.config, "epub_css_files", []) or [])
-        for epub_css in discovered["epub"].glob("*.css"):
-            epub_css_files.append(str(epub_css))
-        app.config.epub_css_files = epub_css_files
+        static_paths = list(getattr(app.config, "html_static_path", []) or [])
+        epub_dir_str = str(discovered["epub"])
+        if epub_dir_str not in static_paths:
+            static_paths.append(epub_dir_str)
+            app.config.html_static_path = static_paths
+        for epub_css in sorted(discovered["epub"].glob("*.css")):
+            app.add_css_file(epub_css.name)
         return
 
     # Use configured theme (fallback to html_theme if epub_theme not set)
@@ -471,13 +473,14 @@ def _add_epub_css(app: Sphinx) -> None:
         logging.getLogger("doxtr_doto").warning(
             f"doto epub theme '{theme_name}' not found. Falling back to 'default'."
         )
-        css_path = theme_dir / "doto.css"
+        css_file = "doto.css"
 
-    # Add to epub_css_files config
-    epub_css_files = list(getattr(app.config, "epub_css_files", []) or [])
-    if str(css_path) not in epub_css_files:
-        epub_css_files.append(str(css_path))
-    app.config.epub_css_files = epub_css_files
+    static_paths = list(getattr(app.config, "html_static_path", []) or [])
+    theme_dir_str = str(theme_dir)
+    if theme_dir_str not in static_paths:
+        static_paths.append(theme_dir_str)
+        app.config.html_static_path = static_paths
+    app.add_css_file(css_file)
 
 
 def _add_custom_css_files(app: Sphinx) -> None:

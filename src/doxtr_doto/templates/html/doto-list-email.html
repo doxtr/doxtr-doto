@@ -62,7 +62,7 @@
       {%- for task in tasks %}
       {%- set href = (task_links.get(task.id) if task_links is defined else '#' ~ task.id) or ('#' ~ task.id) %}
       <div class="doto-email-detail-panel {{ task | row_classes }}{% if task.is_overdue() %} doto-overdue{% endif %}"
-           data-doto-detail="{{ task.id }}"{% if not loop.first %} hidden{% endif %}>
+           data-doto-detail="{{ task.id }}"{% if not loop.first %} hidden="hidden"{% endif %}>
         <h4 class="doto-email-detail-title">
           <a class="doto-list-link" href="{{ href }}">{{ task.id }}: {{ task.title }}</a>
         </h4>

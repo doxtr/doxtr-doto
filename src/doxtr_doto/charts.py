@@ -51,10 +51,13 @@ DEFAULT_COLORS = [
 
 # Recurring chart brand/axis colors, centralized so SVG and native-LaTeX share
 # one palette instead of scattering hex literals across the builders.
-CHART_AXIS_COLOR = "#ccc"
+CHART_AXIS_COLOR = "var(--dd-border, #ccc)"
 CHART_ACCENT_COLOR = "#0d6efd"  # burndown line / bar accent
-CHART_PROGRESS_TRACK_COLOR = "#e9ecef"
+CHART_PROGRESS_TRACK_COLOR = "var(--dd-surface-alt, #e9ecef)"
 CHART_PROGRESS_FILL_COLOR = "#198754"
+CHART_TEXT_COLOR = "var(--dd-text, #111318)"
+CHART_MUTED_TEXT_COLOR = "var(--dd-text-muted, #475569)"
+CHART_FONT_FAMILY = "var(--dd-font-sans, sans-serif)"
 
 
 def _color_for(label: str, index: int, color_map: dict[str, str] | None) -> str:
@@ -122,7 +125,7 @@ def generate_bar_chart(
     color_map = color_map or {}
 
     # Chart dimensions
-    margin_top = 40 if title else 20
+    margin_top = 48 if title else 24
     margin_bottom = 60
     margin_left = 50
     margin_right = 20
@@ -143,7 +146,8 @@ def generate_bar_chart(
             f'<svg xmlns="http://www.w3.org/2000/svg" '
             f'class="doto-chart doto-bar-chart" '
             f'viewBox="0 0 {width} {height}" '
-            f'width="{width}" height="{height}">'
+            f'width="{width}" height="{height}" '
+            f'style="max-width:100%;height:auto;">'
         )
     ]
 
@@ -152,7 +156,8 @@ def generate_bar_chart(
         svg_parts.append(
             f'<text x="{width / 2}" y="20" '
             f'text-anchor="middle" class="doto-chart-title" '
-            f'font-size="14" font-weight="bold">'
+            f'font-family="{CHART_FONT_FAMILY}" font-size="14" font-weight="bold" '
+            f'fill="{CHART_TEXT_COLOR}">'
             f"{_escape_xml(title)}</text>"
         )
 
@@ -175,7 +180,8 @@ def generate_bar_chart(
         svg_parts.append(
             f'<text x="{x + bar_width / 2}" y="{y - 5}" '
             f'text-anchor="middle" class="doto-chart-value" '
-            f'font-size="12">{value}</text>'
+            f'font-family="{CHART_FONT_FAMILY}" font-size="12" '
+            f'fill="{CHART_TEXT_COLOR}">{value}</text>'
         )
 
         # X-axis label (rotated for long labels)
@@ -183,7 +189,8 @@ def generate_bar_chart(
         svg_parts.append(
             f'<text x="{x + bar_width / 2}" y="{label_y}" '
             f'text-anchor="middle" class="doto-chart-label" '
-            f'font-size="11">{_escape_xml(label)}</text>'
+            f'font-family="{CHART_FONT_FAMILY}" font-size="11" '
+            f'fill="{CHART_MUTED_TEXT_COLOR}">{_escape_xml(label)}</text>'
         )
 
     # Y-axis line
@@ -367,14 +374,16 @@ def generate_pie_chart(
         (
             f'<svg xmlns="http://www.w3.org/2000/svg" '
             f'class="doto-chart doto-pie-chart" '
-            f'viewBox="0 0 {width} {height}" width="{width}" height="{height}">'
+            f'viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+            f'style="max-width:100%;height:auto;">'
         )
     ]
 
     if title:
         svg_parts.append(
             f'<text x="{width / 2}" y="16" text-anchor="middle" '
-            f'class="doto-chart-title" font-size="14" font-weight="bold">'
+            f'class="doto-chart-title" font-family="{CHART_FONT_FAMILY}" font-size="14" '
+            f'font-weight="bold" fill="{CHART_TEXT_COLOR}">'
             f"{_escape_xml(title)}</text>"
         )
 
@@ -414,7 +423,8 @@ def generate_pie_chart(
         svg_parts.append(f'<rect x="{lx}" y="{ly - 10}" width="12" height="12" fill="{color}" />')
         pct = round(fraction * 100)
         svg_parts.append(
-            f'<text x="{lx + 16}" y="{ly}" font-size="11" class="doto-chart-label">'
+            f'<text x="{lx + 16}" y="{ly}" font-family="{CHART_FONT_FAMILY}" font-size="11" '
+            f'class="doto-chart-label" fill="{CHART_MUTED_TEXT_COLOR}">'
             f"{_escape_xml(label)} ({value}, {pct}%)</text>"
         )
 
@@ -538,14 +548,16 @@ def generate_burndown_chart(
         (
             f'<svg xmlns="http://www.w3.org/2000/svg" '
             f'class="doto-chart doto-burndown-chart" '
-            f'viewBox="0 0 {width} {height}" width="{width}" height="{height}">'
+            f'viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+            f'style="max-width:100%;height:auto;">'
         )
     ]
 
     if title:
         svg_parts.append(
             f'<text x="{width / 2}" y="16" text-anchor="middle" '
-            f'class="doto-chart-title" font-size="14" font-weight="bold">'
+            f'class="doto-chart-title" font-family="{CHART_FONT_FAMILY}" font-size="14" '
+            f'font-weight="bold" fill="{CHART_TEXT_COLOR}">'
             f"{_escape_xml(title)}</text>"
         )
 
@@ -573,17 +585,20 @@ def generate_burndown_chart(
         label = (start + timedelta(days=offset)).isoformat()
         svg_parts.append(
             f'<text x="{x:.1f}" y="{margin_top + ch + 15}" '
-            f'text-anchor="middle" font-size="10" class="doto-chart-label">{label}</text>'
+            f'text-anchor="middle" font-family="{CHART_FONT_FAMILY}" font-size="10" '
+            f'class="doto-chart-label" fill="{CHART_MUTED_TEXT_COLOR}">{label}</text>'
         )
 
     # Y-axis labels (0, max)
     svg_parts.append(
         f'<text x="{margin_left - 5}" y="{margin_top + ch}" '
-        f'text-anchor="end" font-size="10" class="doto-chart-label">0</text>'
+        f'text-anchor="end" font-family="{CHART_FONT_FAMILY}" font-size="10" '
+        f'class="doto-chart-label" fill="{CHART_MUTED_TEXT_COLOR}">0</text>'
     )
     svg_parts.append(
         f'<text x="{margin_left - 5}" y="{margin_top + 4}" '
-        f'text-anchor="end" font-size="10" class="doto-chart-label">{max_count}</text>'
+        f'text-anchor="end" font-family="{CHART_FONT_FAMILY}" font-size="10" '
+        f'class="doto-chart-label" fill="{CHART_MUTED_TEXT_COLOR}">{max_count}</text>'
     )
 
     svg_parts.append("</svg>")
@@ -661,13 +676,15 @@ def generate_progress_chart(
         (
             f'<svg xmlns="http://www.w3.org/2000/svg" '
             f'class="doto-chart doto-progress-chart" '
-            f'viewBox="0 0 {width} {height}" width="{width}" height="{height}">'
+            f'viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+            f'style="max-width:100%;height:auto;">'
         )
     ]
     if title:
         svg_parts.append(
             f'<text x="{width / 2}" y="22" text-anchor="middle" '
-            f'class="doto-chart-title" font-size="14" font-weight="bold">'
+            f'class="doto-chart-title" font-family="{CHART_FONT_FAMILY}" font-size="14" '
+            f'font-weight="bold" fill="{CHART_TEXT_COLOR}">'
             f"{_escape_xml(title)}</text>"
         )
     # Track
@@ -683,7 +700,8 @@ def generate_progress_chart(
     # Percentage label
     svg_parts.append(
         f'<text x="{width / 2}" y="{bar_y + bar_h + 22}" text-anchor="middle" '
-        f'font-size="13" class="doto-chart-label">{pct}% complete '
+        f'font-family="{CHART_FONT_FAMILY}" font-size="13" class="doto-chart-label" '
+        f'fill="{CHART_MUTED_TEXT_COLOR}">{pct}% complete '
         f"({done}/{total})</text>"
     )
     svg_parts.append("</svg>")

@@ -9,13 +9,15 @@ translation runs.
 
 from __future__ import annotations
 
+import hashlib
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 from docutils import nodes
 from sphinx.transforms.post_transforms import SphinxPostTransform
 
-from doxtr_doto.constants import DEFAULT_PRIORITY, DEFAULT_STATUS
+from doxtr_doto.constants import DEFAULT_PRIORITY, DEFAULT_STATUS, VALID_CONFLUENCE_FORMATS
 
 _PRIORITY_STATUS_COLORS: dict[str, str] = {
     "critical": "Red",
@@ -92,6 +94,72 @@ def _task_reference_or_text(
     return nodes.Text(label)
 
 
+def _resolve_confluence_format(app: Any) -> str:
+    """Resolve Confluence rendering format (``'panel'`` or ``'svg'``)."""
+    from doxtr_doto.config import get_config
+
+    raw = str(get_config(app, "confluence_format") or "auto").strip().lower()
+    if raw in VALID_CONFLUENCE_FORMATS and raw != "auto":
+        return raw
+
+    # Auto mode uses native Confluence panel+status lozenges by default for
+    # universal compatibility, upgrading to SVG cards when the site explicitly
+    # opts into Confluence SVG output (`doxtr_confluence_svg = True`).
+    cfg = getattr(app, "config", None)
+    if cfg is not None:
+        svg_flag = getattr(cfg, "doxtr_confluence_svg", "auto")
+        if svg_flag is True or (
+            isinstance(svg_flag, str) and svg_flag.strip().lower() in {"true", "svg", "yes", "1"}
+        ):
+            try:
+                from doxtr_theme_core.confluence import detect_confluence_capabilities
+
+                caps = detect_confluence_capabilities(app)
+                if caps.supports_svg:
+                    return "svg"
+            except ImportError:
+                return "svg"
+    return "panel"
+
+
+def _write_confluence_svg(
+    app: Any,
+    svg_markup: str,
+    *,
+    stem_prefix: str = "doto",
+    background: str | None = None,
+) -> str:
+    """Write normalized standalone SVG into ``outdir/_doto_svg/`` and return relative URI."""
+    builder = getattr(app, "builder", None)
+    outdir = Path(str(getattr(builder, "outdir", ".")))
+    try:
+        from doxtr_theme_core.confluence import write_confluence_svg_asset
+
+        return str(
+            write_confluence_svg_asset(
+                outdir,
+                "_doto_svg",
+                svg_markup,
+                stem_prefix=stem_prefix,
+                background=background,
+            )
+        )
+    except ImportError:
+        import re
+
+        resolved = re.sub(
+            r"var\(\s*--[A-Za-z0-9_-]+\s*,\s*([^)]+?)\s*\)", r"\1", svg_markup.strip()
+        )
+        if not resolved.lstrip().startswith("<?xml"):
+            resolved = '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n' + resolved
+        digest = hashlib.sha1(resolved.encode("utf-8")).hexdigest()[:12]
+        target_dir = outdir / "_doto_svg"
+        target_dir.mkdir(parents=True, exist_ok=True)
+        fname = f"{stem_prefix}-{digest}.svg"
+        (target_dir / fname).write_text(resolved, encoding="utf-8")
+        return f"_doto_svg/{fname}"
+
+
 def _build_table(
     headers: list[str],
     body_rows: list[list[nodes.Node]],
@@ -163,22 +231,55 @@ class DotoConfluenceTransform(SphinxPostTransform):
         for node in list(self.document.findall(doto_ref)):
             node.replace_self(self._transform_ref_node(node))
 
-    def _transform_task_node(self, node: Any) -> nodes.Element:
+    def _transform_task_node(self, node: Any) -> nodes.Node:
         from doxtr_doto.date_utils import format_date_display, format_duration_minutes
         from doxtr_doto.raci import render_raci_compact
+        from doxtr_doto.utils import sanitize_html_id
+        from doxtr_doto.xlink import resolve_field_value
 
         confluence_panel, _, _ = _confluence_node_classes()
         task_id = str(node.get("task_id", "") or "")
         title = str(node.get("title", "") or "")
         priority = str(node.get("priority", DEFAULT_PRIORITY) or DEFAULT_PRIORITY)
         status = str(node.get("status", DEFAULT_STATUS) or DEFAULT_STATUS)
-        assignee = str(node.get("assignee", "") or "")
+        raw_assignee = str(node.get("assignee", "") or "")
+        assignee, assignee_href = (
+            resolve_field_value(self.app, raw_assignee) if raw_assignee else ("", None)
+        )
         due = format_date_display(node.get("due", ""))
         tags = list(node.get("tags", []) or [])
         progress = node.get("progress")
         estimate = format_duration_minutes(node.get("estimate"))
         raci = node.get("raci")
         is_overdue = bool(node.get("is_overdue", False))
+
+        if _resolve_confluence_format(self.app) == "svg":
+            from doxtr_doto.svg_cards import render_doto_card_svg
+
+            svg_markup = render_doto_card_svg(
+                task_id=task_id,
+                title=title,
+                priority=priority,
+                status=status,
+                assignee=str(assignee or ""),
+                assignee_href=str(assignee_href or ""),
+                due=due,
+                tags=tags,
+                progress=int(progress) if progress is not None else None,
+                estimate=estimate,
+                raci=raci,
+                is_overdue=is_overdue,
+                standalone=True,
+                has_body=bool(node.children),
+            )
+            stem = sanitize_html_id(task_id) or "task"
+            uri = _write_confluence_svg(self.app, svg_markup, stem_prefix=f"doto-{stem}")
+            wrapper = nodes.container("", ids=list(node.get("ids", [])))
+            img = nodes.image(uri=uri, alt=f"[{task_id}] {title}".strip() or "Task")
+            wrapper += img
+            for child in list(node.children):
+                wrapper += child
+            return wrapper
 
         panel = confluence_panel("", ids=list(node.get("ids", [])))
         header_title = f"[{task_id}] {title}".strip() if task_id else title or "Task"
@@ -350,6 +451,26 @@ class DotoConfluenceTransform(SphinxPostTransform):
         summary_line = nodes.paragraph()
         summary_line += _status_badge(f"TOTAL: {len(tasks)}", "Blue")
         panel += summary_line
+
+        if _resolve_confluence_format(self.app) == "svg" and config.get("show_chart"):
+            from doxtr_doto.charts import generate_summary_charts
+
+            chart_type = str(config.get("chart_type") or "bar")
+            chart_html = generate_summary_charts(
+                tasks,
+                group_by=group_by,
+                chart_type=chart_type,
+            )
+            import re
+
+            for idx, svg_block in enumerate(re.findall(r"<svg\b.*?</svg>", chart_html, re.DOTALL)):
+                uri = _write_confluence_svg(
+                    self.app,
+                    svg_block,
+                    stem_prefix=f"summary-{chart_type}-{idx}",
+                    background="#ffffff",
+                )
+                panel += nodes.image(uri=uri, alt=f"Task summary chart ({chart_type})")
 
         for field in group_by:
             stats = _calculate_group_stats(tasks, field)

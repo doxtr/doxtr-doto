@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from docutils import nodes
@@ -17,6 +18,7 @@ from doxtr_doto.constants import (
     STATUS_DISPLAY_ORDER,
     VALID_LATEX_LAYOUTS,
     VALID_LIST_ICON_MODES,
+    VALID_RENDER_MODES,
 )
 from doxtr_doto.fields import XLINK_FIELDS
 from doxtr_doto.utils import (
@@ -89,9 +91,18 @@ _DOTO_COMPACT_BOX_ENVS: dict[str, str] = {
 #: back to the ``default`` entry (see :func:`_resolve_box_env`). Kept in sync
 #: with :data:`~doxtr_doto.constants.VALID_LATEX_LAYOUTS` by
 #: ``tests/test_output_latex.py`` (so "valid" cannot drift from "renderable").
+DEFAULT_CLASSIC_BOX_ENV = "dotoboxclassic"
+_DOTO_CLASSIC_BOX_ENVS: dict[str, str] = {
+    "low": "dotoboxclassiclow",
+    "medium": "dotoboxclassicmedium",
+    "high": "dotoboxclassichigh",
+    "critical": "dotoboxclassiccritical",
+}
+
 _LAYOUT_BOX_ENVS: dict[str, tuple[dict[str, str], str]] = {
     "default": (_DOTO_BOX_ENVS, DEFAULT_BOX_ENV),
     "compact": (_DOTO_COMPACT_BOX_ENVS, DEFAULT_COMPACT_BOX_ENV),
+    "classic": (_DOTO_CLASSIC_BOX_ENVS, DEFAULT_CLASSIC_BOX_ENV),
 }
 
 #: Field-level Font Awesome CSS class (HTML) keyed by list column.
@@ -510,12 +521,41 @@ class doto_ref(nodes.Inline, nodes.Element):  # type: ignore[misc]
     pass
 
 
-def visit_doto_node_html(self: HTML5Translator, node: doto_node) -> None:
-    """Visit handler for doto_node in HTML output.
+def _resolve_render_mode(node: Any, app: Any, srcdir: Any) -> str:
+    """Resolve effective HTML/EPUB card render mode (``'svg'`` or ``'classic'``)."""
+    override = node.get("render_mode") if hasattr(node, "get") else None
+    if override in VALID_RENDER_MODES:
+        return str(override)
 
-    Uses Jinja2 templates if available, otherwise falls back to Python rendering.
-    Templates can be overridden by placing files in _doto/templates/html/.
+    if app is not None:
+        from doxtr_doto.config import get_config
+
+        cfg_mode = get_config(app, "render_mode")
+        if cfg_mode in VALID_RENDER_MODES and cfg_mode != "svg":
+            return str(cfg_mode)
+        if str(get_config(app, "html_theme") or "").lower() == "minimal":
+            return "classic"
+
+    if srcdir and (Path(str(srcdir)) / "_doto" / "templates" / "html" / "doto.html").is_file():
+        return "classic"
+
+    if app is not None:
+        from doxtr_doto.config import get_config
+
+        cfg_mode = get_config(app, "render_mode")
+        if cfg_mode in VALID_RENDER_MODES:
+            return str(cfg_mode)
+    return "svg"
+
+
+def visit_doto_node_html(self: HTML5Translator, node: doto_node) -> None:
+    """Visit handler for doto_node in HTML/EPUB output.
+
+    Renders vector SVG cards by default (``doto_render_mode = 'svg'``), falling
+    back to the Jinja2/Python ``doto.html`` template when ``'classic'`` mode or
+    a project ``_doto/templates/html/doto.html`` override is active.
     """
+    from doxtr_doto.date_utils import format_date_display, format_duration_minutes
     from doxtr_doto.template_loader import render_template
     from doxtr_doto.xlink import resolve_field_value
 
@@ -524,12 +564,6 @@ def visit_doto_node_html(self: HTML5Translator, node: doto_node) -> None:
     priority = node.get("priority", DEFAULT_PRIORITY)
     status = node.get("status", DEFAULT_STATUS)
     assignee = node.get("assignee", "")
-    # Display the due with its optional time as ``YYYY-MM-DD HH:MM`` (date-only
-    # is unchanged). Formatting is centralized in date_utils so a child theme
-    # that overrides the template still receives a sensibly-formatted value and
-    # never has to re-parse the ISO ``T`` form.
-    from doxtr_doto.date_utils import format_date_display, format_duration_minutes
-
     due = format_date_display(node.get("due", ""))
     tags = node.get("tags", [])
     progress = node.get("progress")
@@ -537,32 +571,51 @@ def visit_doto_node_html(self: HTML5Translator, node: doto_node) -> None:
     raci = node.get("raci")
     is_overdue = node.get("is_overdue", False)
 
-    # Resolve any :xlink: tokens in the assignee at render time (graceful no-op
-    # when doxtr-xlink is absent/disabled). The stored value is never
-    # mutated. When the token resolves to a URL, pass it as assignee_href so the
-    # template can emit a real link.
     app = getattr(self.builder, "app", None)
     assignee_href = ""
     if assignee:
         assignee, url = resolve_field_value(app, str(assignee))
         assignee_href = url or ""
 
-    # Build CSS classes
     priority_class = PRIORITY_CLASSES.get(priority, "")
     status_class = STATUS_CLASSES.get(status, "")
     classes = " ".join(
         c for c in ["doto", priority_class, status_class, "doto-overdue" if is_overdue else ""] if c
     )
 
-    # Render RACI subsection (overridable via register_raci_html_renderer)
+    srcdir = getattr(self.builder, "srcdir", None)
+    render_mode = _resolve_render_mode(node, app, srcdir)
+    if render_mode == "svg":
+        from doxtr_doto.svg_cards import render_doto_card_svg
+
+        svg_html = render_doto_card_svg(
+            task_id=str(task_id or ""),
+            title=str(title or ""),
+            priority=str(priority or DEFAULT_PRIORITY),
+            status=str(status or DEFAULT_STATUS),
+            assignee=str(assignee or ""),
+            assignee_href=str(assignee_href or ""),
+            due=str(due or ""),
+            tags=list(tags or ()),
+            progress=int(progress) if progress is not None else None,
+            estimate=str(estimate or ""),
+            raci=raci,
+            is_overdue=bool(is_overdue),
+            standalone=False,
+            has_body=bool(node.children),
+        )
+        safe_id = escape_html_attr(sanitize_html_id(str(task_id or "")))
+        safe_classes = escape_html_attr(f"{classes} doto-svg".strip())
+        self.body.append(
+            f'<div class="{safe_classes}" id="{safe_id}">\n{svg_html}\n  <div class="doto-body">\n'
+        )
+        node["_template_suffix"] = "  </div>\n</div>\n"
+        return
+
     from doxtr_doto.raci import render_raci_html
 
     raci_html = render_raci_html(raci)
 
-    # Get srcdir for template overrides
-    srcdir = getattr(self.builder, "srcdir", None)
-
-    # Render template
     html = render_template(
         "doto.html",
         {
@@ -583,16 +636,12 @@ def visit_doto_node_html(self: HTML5Translator, node: doto_node) -> None:
         srcdir=srcdir,
     )
 
-    # Split at body div so Sphinx can render children into it
-    # The template should contain: <div class="doto-body">\n  </div>
     body_marker = '<div class="doto-body">'
     if body_marker in html:
         parts = html.split(body_marker, 1)
         self.body.append(parts[0] + body_marker + "\n")
-        # Store suffix for depart handler
         node["_template_suffix"] = parts[1] if len(parts) > 1 else "  </div>\n</div>\n"
     else:
-        # Fallback: emit everything and store empty suffix
         self.body.append(html)
         node["_template_suffix"] = ""
 
@@ -935,6 +984,7 @@ def _emit_doto_box_body_compact(self: LaTeXTranslator, node: doto_node) -> None:
 _LAYOUT_BODY_EMITTERS: dict[str, Callable[[LaTeXTranslator, doto_node], None]] = {
     "default": _emit_doto_box_body_default,
     "compact": _emit_doto_box_body_compact,
+    "classic": _emit_doto_box_body_default,
 }
 
 

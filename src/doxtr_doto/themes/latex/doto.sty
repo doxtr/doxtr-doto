@@ -24,6 +24,7 @@
 
 % Initialize tcolorbox libraries
 \tcbuselibrary{skins,breakable}
+\@ifpackageloaded{tikz}{}{\RequirePackage{tikz}}
 
 % Define colors.
 %
@@ -51,37 +52,35 @@
 \definecolor{doto@text}{HTML}{212529}
 \definecolor{doto@label}{HTML}{495057}
 
-% Base doto box style.
-%
-% The task title renders as a filled, readable title bar (dark background, light
-% bold text) attached to the top of the box. The metadata rows and reST body are
-% emitted by nodes.py into the box body and render as dark text on the light
-% background, so nothing is white-on-white.
+% Base doto box style (vector card frame with subtle border & rounded corners).
 \newtcolorbox{dotobox}[1][]{
   enhanced,
   breakable,
   colback=doto@bg,
   colframe=doto@border,
   coltext=doto@text,
-  boxrule=0.5pt,
-  arc=2pt,
-  left=8pt,
-  right=8pt,
-  top=6pt,
-  bottom=6pt,
+  boxrule=0.6pt,
+  arc=4.5pt,
+  left=9pt,
+  right=9pt,
+  top=7pt,
+  bottom=7pt,
+  toptitle=4.5pt,
+  bottomtitle=4.5pt,
   fonttitle=\bfseries,
   colbacktitle=doto@titlebg,
   coltitle=doto@titlefg,
   title={#1},
 }
 
-% Priority-colored doto boxes. These keep the same readable title bar but recolor
-% the frame / a thick left rule per priority.
+% Priority-colored doto boxes: subtle outer border + crisp 4pt left priority stripe.
 \newtcolorbox{dotoboxlow}[1][]{
   enhanced, breakable,
-  colback=doto@bg, colframe=doto@low, coltext=doto@text,
-  boxrule=0.5pt, leftrule=3pt, arc=2pt,
-  left=8pt, right=8pt, top=6pt, bottom=6pt,
+  colback=doto@bg, colframe=doto@border, coltext=doto@text,
+  boxrule=0.6pt, arc=4.5pt,
+  borderline west={4pt}{0pt}{doto@low},
+  left=10pt, right=9pt, top=7pt, bottom=7pt,
+  toptitle=4.5pt, bottomtitle=4.5pt,
   fonttitle=\bfseries,
   colbacktitle=doto@titlebg, coltitle=doto@titlefg,
   title={#1},
@@ -89,9 +88,11 @@
 
 \newtcolorbox{dotoboxmedium}[1][]{
   enhanced, breakable,
-  colback=doto@bg, colframe=doto@medium, coltext=doto@text,
-  boxrule=0.5pt, leftrule=3pt, arc=2pt,
-  left=8pt, right=8pt, top=6pt, bottom=6pt,
+  colback=doto@bg, colframe=doto@border, coltext=doto@text,
+  boxrule=0.6pt, arc=4.5pt,
+  borderline west={4pt}{0pt}{doto@medium},
+  left=10pt, right=9pt, top=7pt, bottom=7pt,
+  toptitle=4.5pt, bottomtitle=4.5pt,
   fonttitle=\bfseries,
   colbacktitle=doto@titlebg, coltitle=doto@titlefg,
   title={#1},
@@ -99,9 +100,11 @@
 
 \newtcolorbox{dotoboxhigh}[1][]{
   enhanced, breakable,
-  colback=doto@bg, colframe=doto@high, coltext=doto@text,
-  boxrule=0.5pt, leftrule=3pt, arc=2pt,
-  left=8pt, right=8pt, top=6pt, bottom=6pt,
+  colback=doto@bg, colframe=doto@border, coltext=doto@text,
+  boxrule=0.6pt, arc=4.5pt,
+  borderline west={4pt}{0pt}{doto@high},
+  left=10pt, right=9pt, top=7pt, bottom=7pt,
+  toptitle=4.5pt, bottomtitle=4.5pt,
   fonttitle=\bfseries,
   colbacktitle=doto@titlebg, coltitle=doto@titlefg,
   title={#1},
@@ -109,12 +112,45 @@
 
 \newtcolorbox{dotoboxcritical}[1][]{
   enhanced, breakable,
-  colback=doto@bg, colframe=doto@critical, coltext=doto@text,
-  boxrule=0.5pt, leftrule=3pt, arc=2pt,
+  colback=doto@bg, colframe=doto@border, coltext=doto@text,
+  boxrule=0.6pt, arc=4.5pt,
+  borderline west={4pt}{0pt}{doto@critical},
+  left=10pt, right=9pt, top=7pt, bottom=7pt,
+  toptitle=4.5pt, bottomtitle=4.5pt,
+  fonttitle=\bfseries,
+  colbacktitle=doto@titlebg, coltitle=doto@titlefg,
+  title={#1},
+}
+
+% Legacy classic fallback boxes (selectable via doto_latex_layout="classic").
+\newtcolorbox{dotoboxclassic}[1][]{
+  enhanced, breakable,
+  colback=doto@bg, colframe=doto@border, coltext=doto@text,
+  boxrule=0.5pt, arc=2pt,
   left=8pt, right=8pt, top=6pt, bottom=6pt,
   fonttitle=\bfseries,
   colbacktitle=doto@titlebg, coltitle=doto@titlefg,
   title={#1},
+}
+\newtcolorbox{dotoboxclassiclow}[1][]{
+  enhanced, breakable, colback=doto@bg, colframe=doto@low, coltext=doto@text,
+  boxrule=0.5pt, leftrule=3pt, arc=2pt, left=8pt, right=8pt, top=6pt, bottom=6pt,
+  fonttitle=\bfseries, colbacktitle=doto@titlebg, coltitle=doto@titlefg, title={#1},
+}
+\newtcolorbox{dotoboxclassicmedium}[1][]{
+  enhanced, breakable, colback=doto@bg, colframe=doto@medium, coltext=doto@text,
+  boxrule=0.5pt, leftrule=3pt, arc=2pt, left=8pt, right=8pt, top=6pt, bottom=6pt,
+  fonttitle=\bfseries, colbacktitle=doto@titlebg, coltitle=doto@titlefg, title={#1},
+}
+\newtcolorbox{dotoboxclassichigh}[1][]{
+  enhanced, breakable, colback=doto@bg, colframe=doto@high, coltext=doto@text,
+  boxrule=0.5pt, leftrule=3pt, arc=2pt, left=8pt, right=8pt, top=6pt, bottom=6pt,
+  fonttitle=\bfseries, colbacktitle=doto@titlebg, coltitle=doto@titlefg, title={#1},
+}
+\newtcolorbox{dotoboxclassiccritical}[1][]{
+  enhanced, breakable, colback=doto@bg, colframe=doto@critical, coltext=doto@text,
+  boxrule=0.5pt, leftrule=3pt, arc=2pt, left=8pt, right=8pt, top=6pt, bottom=6pt,
+  fonttitle=\bfseries, colbacktitle=doto@titlebg, coltitle=doto@titlefg, title={#1},
 }
 
 % --- Feature D: compact PDF layout ----------------------------------------
@@ -214,48 +250,109 @@
   \providecommand{\faChartBar}{}%
 }
 
-% Stacked icon: a Font Awesome icon on top with a small text label underneath.
-% #1 = FA icon macro (e.g. \faCalendarDay), #2 = label text.
-% Degrades to just the label when no FA package is loaded (the icon macros
-% expand to empty via the \providecommand block above).
+% Pure-TikZ crisp micro-icons (font-independent, never show missing FA glyphs).
+\newcommand{\dotoiconuser}{%
+  \begin{tikzpicture}[x=1ex,y=1ex,baseline=-0.15ex]
+    \draw[line width=0.55pt, doto@label] (0.6,0.95) circle (0.3ex);
+    \draw[line width=0.55pt, doto@label, line cap=round] (0.12,0.12) arc[start angle=180, end angle=0, radius=0.48ex];
+  \end{tikzpicture}%
+}
+\newcommand{\dotoiconcalendar}{%
+  \begin{tikzpicture}[x=1ex,y=1ex,baseline=-0.15ex]
+    \draw[line width=0.55pt, doto@label, rounded corners=0.6pt] (0.08,0.08) rectangle (1.12,1.02);
+    \draw[line width=0.55pt, doto@label] (0.08,0.72) -- (1.12,0.72);
+    \draw[line width=0.55pt, doto@label, line cap=round] (0.35,0.92) -- (0.35,1.22) (0.85,0.92) -- (0.85,1.22);
+  \end{tikzpicture}%
+}
+\newcommand{\dotoiconclock}{%
+  \begin{tikzpicture}[x=1ex,y=1ex,baseline=-0.15ex]
+    \draw[line width=0.55pt, doto@label] (0.6,0.6) circle (0.52ex);
+    \draw[line width=0.55pt, doto@label, line cap=round] (0.6,0.92) -- (0.6,0.6) -- (0.86,0.44);
+  \end{tikzpicture}%
+}
+\newcommand{\dotoicontag}{%
+  \begin{tikzpicture}[x=1ex,y=1ex,baseline=-0.15ex]
+    \draw[line width=0.55pt, doto@label, line join=round] (0.1,0.62) -- (0.1,1.1) -- (0.58,1.1) -- (1.12,0.56) -- (0.64,0.08) -- cycle;
+    \fill[doto@label] (0.32,0.86) circle (0.1ex);
+  \end{tikzpicture}%
+}
+\newcommand{\dotoiconflag}{%
+  \begin{tikzpicture}[x=1ex,y=1ex,baseline=-0.15ex]
+    \draw[line width=0.55pt, doto@label, line cap=round] (0.2,0.05) -- (0.2,1.15);
+    \draw[line width=0.55pt, doto@label, line join=round] (0.2,1.1) -- (1.05,1.1) -- (0.85,0.82) -- (1.05,0.55) -- (0.2,0.55);
+  \end{tikzpicture}%
+}
+\newcommand{\dotoiconstatus}{%
+  \begin{tikzpicture}[x=1ex,y=1ex,baseline=-0.15ex]
+    \draw[line width=0.55pt, doto@label] (0.6,0.6) circle (0.5ex);
+    \fill[doto@label] (0.6,0.6) circle (0.2ex);
+  \end{tikzpicture}%
+}
+\newcommand{\dotoiconid}{%
+  \begin{tikzpicture}[x=1ex,y=1ex,baseline=-0.15ex]
+    \draw[line width=0.55pt, doto@label, line cap=round] (0.12,0.4) -- (1.08,0.4) (0.12,0.8) -- (1.08,0.8) (0.4,0.12) -- (0.32,1.08) (0.88,0.12) -- (0.8,1.08);
+  \end{tikzpicture}%
+}
+\newcommand{\dotoiconusers}{%
+  \begin{tikzpicture}[x=1ex,y=1ex,baseline=-0.15ex]
+    \draw[line width=0.55pt, doto@label] (0.44,0.92) circle (0.25ex);
+    \draw[line width=0.55pt, doto@label, line cap=round] (0.08,0.14) arc[start angle=180, end angle=0, radius=0.36ex];
+    \draw[line width=0.55pt, doto@label] (0.94,0.86) circle (0.21ex);
+  \end{tikzpicture}%
+}
+\newcommand{\dotoiconprogress}{%
+  \begin{tikzpicture}[x=1ex,y=1ex,baseline=-0.15ex]
+    \draw[line width=0.55pt, doto@border] (0.6,0.6) circle (0.5ex);
+    \draw[line width=0.7pt, doto@chartaccent, line cap=round] (0.6,1.1) arc[start angle=90, end angle=-135, radius=0.5ex];
+  \end{tikzpicture}%
+}
+
+% Vector metadata pill container. #1 = optional frame color (default doto@border).
+\newtcbox{\dotopill}[1][doto@border]{%
+  on line, enhanced, boxsep=1pt,
+  left=4.5pt, right=4.5pt, top=1.6pt, bottom=1.6pt,
+  arc=3pt, boxrule=0.45pt,
+  colback=doto@bg, colframe=#1, coltext=doto@text,
+  nobeforeafter%
+}
+
+% Stacked icon helper preserved for compatibility; delegates to crisp pill layout.
 \newcommand{\dotostackedicon}[2]{%
   \begingroup
-  \setlength{\fboxsep}{0pt}%
-  \begin{tabular}[t]{@{}c@{}}%
-    {\normalsize #1}\\[-1pt]%
-    {\scriptsize\color{doto@label}#2}%
-  \end{tabular}%
+  {\scriptsize\color{doto@label}#1\,#2}%
   \endgroup
 }
 
-% Per-field stacked-icon macros. #1 = value shown next to the stacked icon.
-% These pick the semantically appropriate FA icon for each field.
-\newcommand{\dotometaassignee}[1]{\dotostackedicon{\faUser}{Assignee}~{\color{doto@text}#1}}
-\newcommand{\dotometadue}[1]{\dotostackedicon{\faCalendarDay}{Due}~{\color{doto@text}#1}}
-\newcommand{\dotometacreated}[1]{\dotostackedicon{\faCalendarPlus}{Created}~{\color{doto@text}#1}}
-\newcommand{\dotometaupdated}[1]{\dotostackedicon{\faCalendarCheck}{Updated}~{\color{doto@text}#1}}
-\newcommand{\dotometatags}[1]{\dotostackedicon{\faTags}{Tags}~{\color{doto@text}#1}}
-\newcommand{\dotometaraci}[1]{\dotostackedicon{\faUsers}{RACI}~{\color{doto@text}#1}}
-\newcommand{\dotometapriority}[1]{\dotostackedicon{\faFlag}{Priority}~#1}
-\newcommand{\dotometastatus}[1]{\dotostackedicon{\faCircleDot}{Status}~{\color{doto@text}#1}}
-\newcommand{\dotometaid}[1]{\dotostackedicon{\faExclamation}{ID}~{\color{doto@text}\texttt{\small #1}}}
-\newcommand{\dotometaestimate}[1]{\dotostackedicon{\faClock}{Estimate}~{\color{doto@text}#1}}
-\newcommand{\dotometaprogress}[1]{\dotostackedicon{\faChartBar}{Progress}~{\color{doto@text}#1}}
+% Per-field TikZ vector pill metadata macros (same public interface for nodes.py & child themes).
+\newcommand{\dotometaassignee}[1]{\dotopill{\dotoiconuser\,{\scriptsize\color{doto@label}Assignee:}\;{\small\color{doto@text}#1}}}
+\newcommand{\dotometadue}[1]{\dotopill{\dotoiconcalendar\,{\scriptsize\color{doto@label}Due:}\;{\small\color{doto@text}#1}}}
+\newcommand{\dotometacreated}[1]{\dotopill{\dotoiconcalendar\,{\scriptsize\color{doto@label}Created:}\;{\small\color{doto@text}#1}}}
+\newcommand{\dotometaupdated}[1]{\dotopill{\dotoiconcalendar\,{\scriptsize\color{doto@label}Updated:}\;{\small\color{doto@text}#1}}}
+\newcommand{\dotometatags}[1]{\dotopill{\dotoicontag\,{\scriptsize\color{doto@label}Tags:}\;{\small\color{doto@text}#1}}}
+\newcommand{\dotometaraci}[1]{\dotopill{\dotoiconusers\,{\scriptsize\color{doto@label}RACI:}\;{\small\color{doto@text}#1}}}
+\newcommand{\dotometapriority}[1]{\dotopill{\dotoiconflag\,{\scriptsize\color{doto@label}Priority:}\;{\small #1}}}
+\newcommand{\dotometastatus}[1]{\dotopill{\dotoiconstatus\,{\scriptsize\color{doto@label}Status:}\;{\small\color{doto@text}\textbf{#1}}}}
+\newcommand{\dotometaid}[1]{\dotopill{\dotoiconid\,{\scriptsize\color{doto@label}ID:}\;{\color{doto@text}\texttt{\small #1}}}}
+\newcommand{\dotometaestimate}[1]{\dotopill{\dotoiconclock\,{\scriptsize\color{doto@label}Est:}\;{\small\color{doto@text}#1}}}
+\newcommand{\dotometaprogress}[1]{\dotopill{\dotoiconprogress\,{\scriptsize\color{doto@label}Progress:}\;{\small\color{doto@text}\textbf{#1}}}}
 
 % Inline metadata label (dark, readable on the light body background).
 \newcommand{\dotometalabel}[1]{{\color{doto@label}\textbf{#1}}}
 
 % Priority value colored by severity. #1 = priority key (low/medium/high/critical),
 % #2 = display text.
-\newcommand{\dotopriorityvalue}[2]{\textcolor{doto@#1}{\textbf{#2}}}
+\newcommand{\dotopriorityvalue}[2]{%
+  \tikz[baseline=-0.2ex]\fill[doto@#1] (0,0.4ex) circle (0.38ex);\,%
+  \textcolor{doto@text}{\textbf{#2}}%
+}
 
 % Legacy simple helpers (kept for backwards compatibility with child themes).
-\newcommand{\dotoassignee}[1]{\faUser\ #1}
-\newcommand{\dotodue}[1]{\faCalendarDay\ #1}
-\newcommand{\dototag}[1]{\faTag\ \texttt{\small #1}}
+\newcommand{\dotoassignee}[1]{\dotoiconuser\ #1}
+\newcommand{\dotodue}[1]{\dotoiconcalendar\ #1}
+\newcommand{\dototag}[1]{\dotoicontag\ \texttt{\small #1}}
 
 % Overdue styling
-\newcommand{\dotooverdue}[1]{\textcolor{doto@overdue}{\textbf{#1} (OVERDUE)}}
+\newcommand{\dotooverdue}[1]{\textcolor{doto@overdue}{\textbf{#1 (OVERDUE)}}}
 
 % --- Feature D: compact-layout metadata macros ----------------------------
 % These render the compact box body. They deliberately reuse the same colors,
@@ -321,9 +418,7 @@
 % progress bar, or a burndown line. A child theme can \renewcommand these to
 % restyle the charts without touching Python.
 %
-% tikz is required for the pie and burndown line. Loading tikz twice is safe
-% (\usepackage/\RequirePackage are idempotent), and doxtr-pdf-layout-core also
-% loads it; guard so we only require it when it is not already present.
+% tikz already required at top; guard retained cleanly for child themes.
 \@ifpackageloaded{tikz}{}{\RequirePackage{tikz}}
 
 % Chart palette colors reused by the drawing macros (kept in sync with the

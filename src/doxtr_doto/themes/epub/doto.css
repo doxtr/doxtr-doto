@@ -217,6 +217,16 @@
 }
 
 /* Task body */
+.doto.doto-svg {
+  border-radius: 10px;
+}
+
+.doto-card-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .doto-body {
   padding: 0.75em 0.85em;
   color: var(--dd-text, #212529);

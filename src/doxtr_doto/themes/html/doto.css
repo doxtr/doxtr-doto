@@ -191,6 +191,21 @@ html:has(> head > meta[name="color-scheme"][content="light"]) {
   overflow: hidden;
 }
 
+.doto.doto-svg {
+  border-radius: 10px;
+}
+
+.doto-card-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.doto.doto-svg .doto-body {
+  background-color: var(--doto-surface);
+  border-top: 1px solid var(--doto-border);
+}
+
 /* Priority border styling */
 .doto.doto-priority-low {
   border-left: 4px solid var(--doto-priority-low);

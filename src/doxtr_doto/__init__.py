@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from sphinx.application import Sphinx
     from sphinx.environment import BuildEnvironment
 
-__version__ = "0.5.3"
+__version__ = "0.6.0"
 
 __all__ = ["setup", "task_hooks", "__version__"]
 

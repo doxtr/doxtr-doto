@@ -8,9 +8,11 @@ from doxtr_doto.constants import (
     DEFAULT_PRIORITY,
     DEFAULT_STATUS,
     DONE_STATUS,
+    VALID_CONFLUENCE_FORMATS,
     VALID_LATEX_LAYOUTS,
     VALID_LIST_ICON_MODES,
     VALID_PRIORITIES,
+    VALID_RENDER_MODES,
     VALID_STATUSES,
 )
 from doxtr_doto.enums import ConflictResolution
@@ -71,6 +73,10 @@ DEFAULTS: dict[str, Any] = {
     # override either layout without touching Python. Fully backward compatible:
     # the default preserves the previous output byte-for-byte.
     "doto_latex_layout": "default",
+    # HTML/EPUB card rendering mode: "svg" (default vector cards) | "classic" (template HTML)
+    "doto_render_mode": "svg",
+    # Confluence output format: "auto" (follow capabilities/panel fallback) | "panel" | "svg"
+    "doto_confluence_format": "auto",
     "doto_epub_theme": "default",  # epub theme: "default" or "minimal"
     "doto_html_css_files": [],
     "doto_latex_preamble": "",
@@ -161,6 +167,8 @@ def setup_config(app: Sphinx) -> None:
                 "doto_list_visible_tasks",
                 "doto_list_icons",
                 "doto_latex_layout",
+                "doto_render_mode",
+                "doto_confluence_format",
                 "doto_chart_engine",
                 "doto_resolve_xlinks",
             }
@@ -241,6 +249,18 @@ def validate_config(app: Sphinx) -> list[str]:
     if latex_layout not in VALID_LATEX_LAYOUTS:
         warnings.append(
             f"doto_latex_layout '{latex_layout}' must be one of {sorted(VALID_LATEX_LAYOUTS)}"
+        )
+
+    render_mode = get_config(app, "render_mode")
+    if render_mode not in VALID_RENDER_MODES:
+        warnings.append(
+            f"doto_render_mode '{render_mode}' must be one of {sorted(VALID_RENDER_MODES)}"
+        )
+
+    confluence_format = get_config(app, "confluence_format")
+    if confluence_format not in VALID_CONFLUENCE_FORMATS:
+        warnings.append(
+            f"doto_confluence_format '{confluence_format}' must be one of {sorted(VALID_CONFLUENCE_FORMATS)}"
         )
 
     return warnings

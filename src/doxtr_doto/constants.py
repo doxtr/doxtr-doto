@@ -23,9 +23,16 @@ VALID_LIST_ICON_MODES: frozenset[str] = frozenset({"icon", "icon-text", "text"})
 # Valid PDF/LaTeX task-box layouts (Feature D). Single source of truth shared
 # by config.validate_config and nodes._resolve_latex_layout so the set cannot
 # drift across those sites.
-#   "default" = roomy stacked-icon box (one metadata group per row)
+#   "default" = vector-styled TikZ task card box (upgraded doto.sty default)
 #   "compact" = dense single-line header + inline icon+field pairs, same fields
-VALID_LATEX_LAYOUTS: frozenset[str] = frozenset({"default", "compact"})
+#   "classic" = legacy plain stacked-icon layout fallback
+VALID_LATEX_LAYOUTS: frozenset[str] = frozenset({"default", "compact", "classic"})
+
+# Valid HTML/EPUB task-card rendering modes.
+VALID_RENDER_MODES: frozenset[str] = frozenset({"svg", "classic"})
+
+# Valid Confluence output modes for tasks and summary charts.
+VALID_CONFLUENCE_FORMATS: frozenset[str] = frozenset({"auto", "panel", "svg"})
 
 # Status ordering (higher value = more urgent/active)
 STATUS_ORDER: dict[str, int] = {

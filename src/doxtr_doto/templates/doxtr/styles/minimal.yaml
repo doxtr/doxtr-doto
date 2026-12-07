@@ -1,4 +1,4 @@
-# Minimal style for doto tasks in doxtr-pdf-theme-core
+# Minimal style for doto tasks in doxtr-pdf-layout-core
 doto:
   box:
     background: "white"

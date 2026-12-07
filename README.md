@@ -16,7 +16,7 @@
 - **Interactive TUI** - Optional 3-pane terminal UI (`doto tui`) with configurable task-list layout views (table / kanban / calendar / time, cycled with `v` / `V` and persisted as your default). The kanban board draws framed, fixed-size **square cards** (long bodies clipped with an ellipsis), marks the selected card with a highlighted **frame**, and (like the calendar layout) opens a **card viewer popup** on `Enter` (full task detail with a scrollable body) from which `e` opens the edit dialog; the table layout instead reveals details in its details pane. The calendar view's `Tab` cycles through the month grid, the day's `Due` task list, and the `No due date` list so you can edit / close those tasks in place, with `A` assigning the selected day as a highlighted undated task's due date. Also: live work/focus timers, a top-right elapsed-time display (the whole day's accumulated work time with the current session in parentheses, plus the highlighted task's total), editable due dates, a repo-aware **add-task modal** (choose which repository a new task is created in), a **filter & sort pop-up** (`F`: hide completed, due today/this week, by tag or priority; sort by due/priority/tag/`next`, remembered across sessions), the **active (time-recorded) task pinned to the top** of every view, Vim and arrow-key navigation, a **two-key "stream" keymap** that groups related actions under memorable prefixes (`e` edit/delete entry or series, `s` state, `t` time, `c` config, `S` stats) with a **context-sensitive hint bar** pinned to the bottom (pressing a prefix repaints the bar with that domain's sub-keys, so the scheme is self-documenting), a flat `w` to start/stop working (sets a doto in-progress and starts its focus timer in one press), and a once-per-day kickstart nudge
 - **Theming** - Customizable HTML and LaTeX output
 - **Charts** - Task summaries with built-in SVG charts, or richer [plotly](https://plotly.com/python/) charts (pie, bar, stacked-bar, progress, burndown)
-- **Doxtr integration** - Optional integration with doxtr-pdf-theme-core: semantic-palette-derived task colors and automatic landscape rotation for wide task tables
+- **Doxtr integration** - Optional integration with doxtr-pdf-layout-core: semantic-palette-derived task colors and automatic landscape rotation for wide task tables
 
 ## Installation
 
@@ -2129,7 +2129,7 @@ all geometry and icon placement live in `doto.sty`. A child theme ships its own
 
 ### Doxtr Integration
 
-When `doxtr-pdf-theme-core` is available (and `doto_doxtr_integration` is `auto`
+When `doxtr-pdf-layout-core` is available (and `doto_doxtr_integration` is `auto`
 or `enabled`), doto integrates with its color and layout systems automatically
 for PDF/LaTeX output. Standalone builds (without the theme core) keep doto's
 built-in defaults unchanged.
@@ -2165,7 +2165,7 @@ emit the unrotated table unchanged.
 
 > `doxtr_semantic_palette`, `doxtr_table_auto_landscape`, and
 > `doxtr_landscape_min_columns` are configuration values owned by
-> `doxtr-pdf-theme-core`; doto only reads them when the theme core is active.
+> `doxtr-pdf-layout-core`; doto only reads them when the theme core is active.
 
 ## Development
 

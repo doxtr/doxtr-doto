@@ -44,13 +44,13 @@ jobs:
         # provider tests into confusing import errors instead of running.
         run: python -c "import caldav, icalendar, msal, googleapiclient"
 
-      - name: Install doxtr-pdf-theme-core and confluencebuilder
+      - name: Install doxtr-pdf-layout-core and confluencebuilder
         # Mirrors test.yml: install the optional integration packages so Features 3
         # and 6 (semantic-color derivation + landscape rotation) and Confluence builder
         # tests are exercised across the version matrix and the --cov-fail-under=80 gate
         # keeps its margin (integration/doxtr.py otherwise runs with lower coverage and
         # test_integration_doxtr.py's core-dependent cases skip entirely).
-        run: pip install sphinxcontrib-confluencebuilder "doxtr-pdf-theme-core>=1.1.9"
+        run: pip install sphinxcontrib-confluencebuilder "doxtr-pdf-layout-core>=0.1.0"
 
       - name: Check for circular imports
         run: python scripts/check_imports.py

@@ -142,7 +142,7 @@ module = [
     "kaleido.*",
     "tomli",
     "doxtr_xlink.*",
-    "doxtr_pdf_theme_core.*",
+    "doxtr_pdf_layout_core.*",
     "doxtr_theme_core.*",
     "sphinxcontrib.confluencebuilder.*",
     "doxtr.pdf_theme_core.*",

@@ -1,6 +1,6 @@
 """Doxtr integration module.
 
-This module provides integration with doxtr-pdf-theme-core and other
+This module provides integration with doxtr-pdf-layout-core and other
 doxtr tools when available.
 """
 
@@ -28,7 +28,7 @@ __all__ = [
 
 #: Mapping of doto LaTeX color macro names (the ``doto@<name>`` colors defined
 #: in ``themes/latex/doto.sty``) to ``dd:`` palette expressions. When
-#: ``doxtr-pdf-theme-core`` is active these are resolved against the project's
+#: ``doxtr-pdf-layout-core`` is active these are resolved against the project's
 #: active semantic palette and WCAG-checked container combination, then emitted as
 #: ``\definecolor`` overrides into the LaTeX preamble so the doto macros pick up
 #: theme-derived, dark/light-aware colors instead of the hardcoded defaults baked
@@ -68,7 +68,7 @@ def detect_doxtr_features(app: Sphinx) -> dict[str, bool]:
     """
     Detect available doxtr features without hard dependencies.
 
-    Checks for doxtr-pdf-theme-core extension which provides:
+    Checks for doxtr-pdf-layout-core extension which provides:
     - LaTeX/PDF theming via preamble.tex_t templates
     - Config values: doxtr_theme_defaults, doxtr_containers, etc.
     - AST processing for containers, tables, needs, epigraphs, sidebars
@@ -78,13 +78,13 @@ def detect_doxtr_features(app: Sphinx) -> dict[str, bool]:
     """
     return {
         # Correct extension name (uses underscore, not dot)
-        "pdf_backend": "doxtr_pdf_theme_core" in app.extensions,
+        "pdf_backend": "doxtr_pdf_layout_core" in app.extensions,
         "theme_core": (
-            "doxtr_theme_core" in app.extensions or "doxtr_pdf_theme_core" in app.extensions
+            "doxtr_theme_core" in app.extensions or "doxtr_pdf_layout_core" in app.extensions
         ),
         # Config registered by the extension
         "theme_config": hasattr(app.config, "doxtr_theme_defaults"),
-        # Cross-references: not implemented in doxtr-pdf-theme-core
+        # Cross-references: not implemented in doxtr-pdf-layout-core
         "cross_references": False,
     }
 
@@ -117,7 +117,7 @@ def setup_doxtr_integration(app: Sphinx) -> None:
 
             logger = logging.getLogger(__name__)
             logger.warning(
-                "doto_doxtr_integration is 'enabled' but doxtr-pdf-theme-core "
+                "doto_doxtr_integration is 'enabled' but doxtr-pdf-layout-core "
                 "extension is not loaded. Falling back to standalone themes."
             )
         else:
@@ -133,7 +133,7 @@ def apply_doxtr_semantic_colors(app: Sphinx) -> None:
     r"""Emit palette-derived ``\definecolor`` overrides when the core is active.
 
     This is the config-inited entry point for Feature 3. It is a no-op unless
-    ``doxtr-pdf-theme-core`` is loaded, the integration mode allows it, and a
+    ``doxtr-pdf-layout-core`` is loaded, the integration mode allows it, and a
     ``doxtr_semantic_palette`` is configured. Standalone builds keep the
     defaults defined in ``doto.sty``.
 
@@ -195,13 +195,13 @@ def _core_light_palette_defaults(
 ) -> tuple[dict[str, str], Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]] | None:
     r"""Seam: source the core's light-palette base + merge primitive.
 
-    This is the SINGLE place doto reaches into ``doxtr-pdf-theme-core``'s
+    This is the SINGLE place doto reaches into ``doxtr-pdf-layout-core``'s
     (currently unexported) light-palette internals. It isolates both core
     internals the merge needs:
 
-    1. ``doxtr_pdf_theme_core.core_config.DOXTR_SEMANTIC_PALETTE`` (the core
+    1. ``doxtr_pdf_layout_core.core_config.DOXTR_SEMANTIC_PALETTE`` (the core
        tier the merge starts from), and
-    2. ``doxtr_pdf_theme_core.utils.deep_update`` (the recursive-merge
+    2. ``doxtr_pdf_layout_core.utils.deep_update`` (the recursive-merge
        primitive the core engine uses to layer the theme/user tiers).
 
     It returns a *fresh* deep copy of the core palette so callers can never
@@ -236,8 +236,8 @@ def _core_light_palette_defaults(
         from doxtr_theme_core import DOXTR_SEMANTIC_PALETTE, deep_update
     except ImportError:
         try:
-            from doxtr_pdf_theme_core.core_config import DOXTR_SEMANTIC_PALETTE
-            from doxtr_pdf_theme_core.utils import deep_update
+            from doxtr_pdf_layout_core.core_config import DOXTR_SEMANTIC_PALETTE
+            from doxtr_pdf_layout_core.utils import deep_update
         except ImportError:
             return None
 
@@ -247,7 +247,7 @@ def _core_light_palette_defaults(
 def _merged_semantic_palette(app: Sphinx) -> dict[str, str] | None:
     r"""Reconstruct the core's three-tier merged light semantic palette.
 
-    ``doxtr-pdf-theme-core`` resolves ``dd:`` expressions against a palette
+    ``doxtr-pdf-layout-core`` resolves ``dd:`` expressions against a palette
     merged from three tiers (core defaults -> theme defaults -> user config),
     but it only publishes the merged *dark* palette on
     ``config.doxtr_dark_semantic_palette``; the merged light palette is kept
@@ -379,7 +379,7 @@ def _resolve_container_colors_fallback(
         contrast_fn = _ghc
     except ImportError:
         try:
-            from doxtr_pdf_theme_core.utils import get_highest_contrast_color as _ghc_pdf
+            from doxtr_pdf_layout_core.utils import get_highest_contrast_color as _ghc_pdf
 
             contrast_fn = _ghc_pdf
         except ImportError:
@@ -461,7 +461,7 @@ def _resolve_effective_palette(app: Sphinx) -> tuple[dict[str, str], bool] | Non
         return {str(k): str(v) for k, v in computed.items() if isinstance(v, str)}, True
     except ImportError:
         try:
-            from doxtr_pdf_theme_core.utils import hex_dark_invert
+            from doxtr_pdf_layout_core.utils import hex_dark_invert
         except ImportError:
             hex_dark_invert = None
         dark_pal: dict[str, str] = {}
@@ -627,7 +627,7 @@ def get_landscape_min_columns(app: Sphinx) -> int:
     """
     default_min = 4
     try:
-        from doxtr_pdf_theme_core.ast_processors.landscape import (
+        from doxtr_pdf_layout_core.ast_processors.landscape import (
             DEFAULT_MIN_COLUMNS,
         )
 
@@ -675,7 +675,7 @@ def _register_doxtr_containers(app: Sphinx) -> None:
     """
     Register doto as a custom container type in doxtr's system.
 
-    Uses ThemeRegistry if available (doxtr-pdf-theme-core >= 2.0),
+    Uses ThemeRegistry if available (doxtr-pdf-layout-core >= 2.0),
     falls back to config-based registration for older versions.
     """
     # Try new registry pattern first

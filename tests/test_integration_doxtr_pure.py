@@ -1,7 +1,7 @@
-"""Core-INDEPENDENT integration tests for doxtr-pdf-theme-core.
+"""Core-INDEPENDENT integration tests for doxtr-pdf-layout-core.
 
 These assertions exercise the parts of the Feature 3 / Feature 6 integration
-that do not require ``doxtr-pdf-theme-core`` to be importable:
+that do not require ``doxtr-pdf-layout-core`` to be importable:
 
 * ``build_doto_color_preamble`` — a pure ``\\definecolor`` string builder.
 * ``wrap_longtable_in_landscape`` — a pure longtable-wrapping string builder.
@@ -12,7 +12,7 @@ that do not require ``doxtr-pdf-theme-core`` to be importable:
 They deliberately live OUTSIDE the module-level ``pytest.importorskip`` used by
 ``test_integration_doxtr.py``: they run without ``importorskip`` and simulate
 core-absence via import patching, so they do not require
-``doxtr-pdf-theme-core`` to be installed. Do not add ``importorskip`` or
+``doxtr-pdf-layout-core`` to be installed. Do not add ``importorskip`` or
 core-dependent assertions here — those belong in ``test_integration_doxtr.py``.
 """
 
@@ -97,7 +97,7 @@ class TestResolvePaletteWithoutCore:
         real_import = builtins.__import__
 
         def fake_import(name, *args, **kwargs):
-            if name.startswith(("doxtr_theme_core", "doxtr_pdf_theme_core")):
+            if name.startswith(("doxtr_theme_core", "doxtr_pdf_layout_core")):
                 raise ImportError("simulated standalone build")
             return real_import(name, *args, **kwargs)
 
@@ -109,7 +109,7 @@ class TestMergedSemanticPaletteWithoutCore:
     """Feature 3: the merged-palette helper returns None without the core."""
 
     def test_returns_none_when_core_not_importable(self, doto_srcdir, make_app):
-        # Simulate a standalone build where doxtr-pdf-theme-core is absent by
+        # Simulate a standalone build where doxtr-pdf-layout-core is absent by
         # making its core_config import fail. The helper must return None so
         # callers skip resolution and keep the doto.sty defaults.
         from doxtr_doto.integration import _merged_semantic_palette
@@ -120,7 +120,7 @@ class TestMergedSemanticPaletteWithoutCore:
         real_import = builtins.__import__
 
         def fake_import(name, *args, **kwargs):
-            if name.startswith(("doxtr_theme_core", "doxtr_pdf_theme_core")):
+            if name.startswith(("doxtr_theme_core", "doxtr_pdf_layout_core")):
                 raise ImportError("simulated standalone build")
             return real_import(name, *args, **kwargs)
 
@@ -176,7 +176,7 @@ class TestCoreLightPaletteSeam:
     These assertions are core-INDEPENDENT: they fully substitute
     ``_core_light_palette_defaults`` with fakes (or redirect it to ``None``),
     so they prove the single-override-point property without needing
-    ``doxtr-pdf-theme-core`` installed. ``test_resolve_follows_overridden_seam``
+    ``doxtr-pdf-layout-core`` installed. ``test_resolve_follows_overridden_seam``
     still exercises the core's ``resolve_color`` and so is skipped cleanly when
     the core is absent.
     """
@@ -242,7 +242,7 @@ class TestCoreLightPaletteSeam:
         # The default seam's safety contract: successive calls return
         # independent dicts and mutating a returned base must not alter the
         # core's module-level DOXTR_SEMANTIC_PALETTE constant.
-        core_config = pytest.importorskip("doxtr_pdf_theme_core.core_config")
+        core_config = pytest.importorskip("doxtr_pdf_layout_core.core_config")
 
         from doxtr_doto.integration import _core_light_palette_defaults
 
@@ -265,7 +265,7 @@ class TestCoreLightPaletteSeam:
         # supplies, so swapping the seam swaps the resolved doto colors too.
         # This exercises the core's resolve_color, so it is skipped cleanly
         # when the core is not importable.
-        pytest.importorskip("doxtr_pdf_theme_core")
+        pytest.importorskip("doxtr_pdf_layout_core")
 
         from doxtr_doto.integration import doxtr as doxtr_mod
         from doxtr_doto.integration import resolve_doto_palette_colors
@@ -340,7 +340,7 @@ class TestApplySemanticColorsNoop:
         app = make_app(srcdir=doto_srcdir, buildername="latex")
         # Even with the core extension registered, an explicit "disabled"
         # integration must skip the injection.
-        app.extensions["doxtr_pdf_theme_core"] = MagicMock()
+        app.extensions["doxtr_pdf_layout_core"] = MagicMock()
         app.config.doxtr_semantic_palette = dict(PALETTE)
         app.config.latex_elements = {"preamble": "\\usepackage{doto}\n"}
 

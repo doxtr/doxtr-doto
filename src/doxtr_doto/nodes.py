@@ -1768,7 +1768,7 @@ def _render_task_table_latex(
 ) -> None:
     """Render a doto task list as a LaTeX longtable.
 
-    When ``doxtr-pdf-theme-core`` is active and the table is wide (column count
+    When ``doxtr-pdf-layout-core`` is active and the table is wide (column count
     >= the core's ``doxtr_landscape_min_columns`` threshold, default 4), the
     emitted longtable is wrapped in the core's landscape environment so the
     wide table rotates to landscape automatically (Feature 6). The raw
@@ -1829,7 +1829,7 @@ def _render_task_table_latex(
 def _should_landscape_task_table(app: Any, col_count: int) -> bool:
     """Decide whether a task table should be rotated to landscape.
 
-    Returns True only when ``doxtr-pdf-theme-core`` is active, the core's
+    Returns True only when ``doxtr-pdf-layout-core`` is active, the core's
     auto-landscape feature is enabled, and the column count meets the core's
     landscape threshold. Standalone builds always return False so their output
     is unchanged.

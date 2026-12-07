@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from sphinx.application import Sphinx
     from sphinx.environment import BuildEnvironment
 
-__version__ = "0.5.2"
+__version__ = "0.5.3"
 
 __all__ = ["setup", "task_hooks", "__version__"]
 
@@ -169,8 +169,8 @@ def setup(app: Sphinx) -> dict[str, Any]:
     app.connect("builder-inited", _add_custom_css_files)
     app.connect("config-inited", _setup_latex_preamble)
     # Feature 3: derive doto LaTeX colors from the doxtr semantic palette when
-    # doxtr-pdf-theme-core is active. Priority 950 runs after doxtr_theme_core
-    # (800), child PDF themes (850), and doxtr_pdf_theme_core (900), as well as
+    # doxtr-pdf-layout-core is active. Priority 950 runs after doxtr_theme_core
+    # (800), child PDF themes (850), and doxtr_pdf_layout_core (900), as well as
     # _setup_latex_theme (500) which injected \usepackage{doto}, so the emitted
     # \definecolor{doto@*} overrides reflect the final brand, dark mode, page
     # adaptation, and WCAG contrast enforcement.
@@ -530,7 +530,7 @@ def _apply_doxtr_semantic_colors(app: Sphinx, config: Any) -> None:
     ``\definecolor`` overrides land after the ``\usepackage{doto}`` line and
     win over the defaults baked into ``doto.sty`` (Feature 3). Delegates to
     :func:`doxtr_doto.integration.doxtr.apply_doxtr_semantic_colors`, which is a
-    no-op when ``doxtr-pdf-theme-core`` or a semantic palette is not present.
+    no-op when ``doxtr-pdf-layout-core`` or a semantic palette is not present.
 
     Args:
         app: Sphinx application instance.

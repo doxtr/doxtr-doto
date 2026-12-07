@@ -18,7 +18,7 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install build "doxtr-pdf-theme-core>=1.1.9"
+        pip install build "doxtr-pdf-layout-core>=0.1.0"
     - name: Build package
       run: python -m build
     - name: Install package with all extras
@@ -38,7 +38,7 @@ jobs:
       # loudly if the calendar SDKs are missing.
       run: python -c "import caldav, icalendar, msal, googleapiclient"
     - name: Install test dependencies
-      run: pip install pytest pytest-cov sphinxcontrib-plantuml sphinxcontrib-confluencebuilder "doxtr-pdf-theme-core>=1.1.9"
+      run: pip install pytest pytest-cov sphinxcontrib-plantuml sphinxcontrib-confluencebuilder "doxtr-pdf-layout-core>=0.1.0"
     - name: Install doxtr-xlink
       # Optional xlink resolver integration. Installing it lets the xlink HTML
       # build tests actually exercise resolved output instead of skipping.

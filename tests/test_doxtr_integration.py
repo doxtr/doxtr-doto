@@ -20,7 +20,7 @@ class TestDetectDoxtrFeatures:
         assert "pdf_backend" in result
         assert "theme_config" in result
         assert "cross_references" in result
-        # doxtr-pdf-theme-core should not be loaded
+        # doxtr-pdf-layout-core should not be loaded
         assert result["pdf_backend"] is False
         assert result["cross_references"] is False
 
@@ -31,14 +31,14 @@ class TestDetectDoxtrFeatures:
         app = make_app(srcdir=doto_srcdir, buildername="html")
 
         # Mock doxtr extension being loaded
-        app.extensions["doxtr_pdf_theme_core"] = MagicMock()
+        app.extensions["doxtr_pdf_layout_core"] = MagicMock()
         app.config.doxtr_theme_defaults = {}
 
         result = detect_doxtr_features(app)
 
         assert result["pdf_backend"] is True
         assert result["theme_config"] is True
-        # cross_references is always False (not implemented in doxtr-pdf-theme-core)
+        # cross_references is always False (not implemented in doxtr-pdf-layout-core)
         assert result["cross_references"] is False
 
     def test_detects_theme_config_separately(self, doto_srcdir, make_app):
@@ -48,7 +48,7 @@ class TestDetectDoxtrFeatures:
         app = make_app(srcdir=doto_srcdir, buildername="html")
 
         # Mock extension loaded but no theme config
-        app.extensions["doxtr_pdf_theme_core"] = MagicMock()
+        app.extensions["doxtr_pdf_layout_core"] = MagicMock()
 
         result = detect_doxtr_features(app)
 
@@ -109,7 +109,7 @@ class TestSetupDoxtrIntegration:
         app = make_app(srcdir=doto_srcdir, buildername="html")
 
         # Mock doxtr being loaded
-        app.extensions["doxtr_pdf_theme_core"] = MagicMock()
+        app.extensions["doxtr_pdf_layout_core"] = MagicMock()
         app.config.doxtr_containers = {}
 
         setup_doxtr_integration(app)
@@ -141,7 +141,7 @@ class TestSetupDoxtrIntegration:
             # Should have logged a warning
             mock_logger.warning.assert_called()
             warning_msg = mock_logger.warning.call_args[0][0]
-            assert "doxtr-pdf-theme-core" in warning_msg
+            assert "doxtr-pdf-layout-core" in warning_msg
             assert "not loaded" in warning_msg
 
     def test_enabled_mode_registers_containers_when_doxtr_loaded(self, doto_srcdir, make_app):
@@ -159,7 +159,7 @@ class TestSetupDoxtrIntegration:
         app = make_app(srcdir=doto_srcdir, buildername="html")
 
         # Mock doxtr being loaded
-        app.extensions["doxtr_pdf_theme_core"] = MagicMock()
+        app.extensions["doxtr_pdf_layout_core"] = MagicMock()
         app.config.doxtr_containers = {}
 
         setup_doxtr_integration(app)

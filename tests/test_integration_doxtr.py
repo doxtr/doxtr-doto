@@ -1,4 +1,4 @@
-"""Integration tests for doxtr-pdf-theme-core semantic coloring and landscape.
+"""Integration tests for doxtr-pdf-layout-core semantic coloring and landscape.
 
 Covers Feature 3 (derive doto's LaTeX colors from the semantic palette) and
 Feature 6 (auto-rotate wide task tables to landscape when the core is active).
@@ -14,7 +14,7 @@ import pytest
 
 # The core is expected to be importable in the test environment; skip the
 # core-dependent assertions cleanly if it is ever absent.
-core = pytest.importorskip("doxtr_pdf_theme_core")
+core = pytest.importorskip("doxtr_pdf_layout_core")
 
 
 def _relative_luminance(hex_color: str) -> float:
@@ -100,7 +100,7 @@ class TestResolveDotoPaletteColors:
         # Regression: brand keys (primary, danger, ...) are supplied by the
         # core defaults, not the user config. Setting any user palette key must
         # not drop the core-supplied brand keys during resolution.
-        from doxtr_pdf_theme_core.core_config import DOXTR_SEMANTIC_PALETTE
+        from doxtr_pdf_layout_core.core_config import DOXTR_SEMANTIC_PALETTE
 
         from doxtr_doto.integration import resolve_doto_palette_colors
 
@@ -184,7 +184,7 @@ class TestMergedSemanticPalette:
     """Feature 3: reconstruct the core's three-tier merged light palette."""
 
     def test_merges_core_theme_user_tiers(self, doto_srcdir, make_app):
-        from doxtr_pdf_theme_core.core_config import DOXTR_SEMANTIC_PALETTE
+        from doxtr_pdf_layout_core.core_config import DOXTR_SEMANTIC_PALETTE
 
         from doxtr_doto.integration import _merged_semantic_palette
 
@@ -237,7 +237,7 @@ class TestApplySemanticColors:
         from doxtr_doto.integration import apply_doxtr_semantic_colors
 
         app = make_app(srcdir=doto_srcdir, buildername="latex")
-        app.extensions["doxtr_pdf_theme_core"] = MagicMock()
+        app.extensions["doxtr_pdf_layout_core"] = MagicMock()
         app.config.doxtr_semantic_palette = dict(PALETTE)
         # Simulate _setup_latex_theme having already injected the usepackage.
         app.config.latex_elements = {"preamble": "\\usepackage{doto}\n"}
@@ -258,7 +258,7 @@ class TestApplySemanticColors:
         from doxtr_doto.integration import apply_doxtr_semantic_colors
 
         app = make_app(srcdir=doto_srcdir, buildername="latex")
-        app.extensions["doxtr_pdf_theme_core"] = MagicMock()
+        app.extensions["doxtr_pdf_layout_core"] = MagicMock()
         app.config.doxtr_semantic_palette = dict(PALETTE)
         app.config.latex_elements = {"preamble": "\\usepackage{doto}\n"}
 
@@ -273,7 +273,7 @@ class TestLandscapeThreshold:
     """Feature 6: landscape threshold reads the core's config."""
 
     def test_default_matches_core_constant(self, doto_srcdir, make_app):
-        from doxtr_pdf_theme_core.ast_processors.landscape import (
+        from doxtr_pdf_layout_core.ast_processors.landscape import (
             DEFAULT_MIN_COLUMNS,
         )
 
@@ -294,7 +294,7 @@ def _build_latex_task_table(make_app, doto_srcdir, columns, integrated):
     """Helper: build a LaTeX task-list table and return the generated body.
 
     Renders a doto-list table directive with the given columns, optionally
-    with doxtr-pdf-theme-core marked active, and returns the ``.tex`` output.
+    with doxtr-pdf-layout-core marked active, and returns the ``.tex`` output.
     """
     col_opt = ", ".join(columns)
     index_rst = doto_srcdir / "index.rst"
@@ -315,7 +315,7 @@ def _build_latex_task_table(make_app, doto_srcdir, columns, integrated):
 
     app = make_app(srcdir=doto_srcdir, buildername="latex")
     if integrated:
-        app.extensions["doxtr_pdf_theme_core"] = MagicMock()
+        app.extensions["doxtr_pdf_layout_core"] = MagicMock()
     app.build()
 
     from pathlib import Path

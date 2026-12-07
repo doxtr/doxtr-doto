@@ -30,7 +30,7 @@
 % SINGLE SOURCE OF TRUTH is src/doxtr_doto/constants.py (PRIORITY_COLORS /
 % STATUS_COLORS). These \definecolor values are the standalone-build mirror of
 % that palette and MUST be kept in sync with it by hand. When integrated with
-% doxtr-pdf-theme-core these are overridden by the semantic palette (see
+% doxtr-pdf-layout-core these are overridden by the semantic palette (see
 % integration/doxtr.py). Change constants.py first, then update the hex here.
 \definecolor{doto@low}{HTML}{6c757d}
 \definecolor{doto@medium}{HTML}{0d6efd}
@@ -322,7 +322,7 @@
 % restyle the charts without touching Python.
 %
 % tikz is required for the pie and burndown line. Loading tikz twice is safe
-% (\usepackage/\RequirePackage are idempotent), and doxtr-pdf-theme-core also
+% (\usepackage/\RequirePackage are idempotent), and doxtr-pdf-layout-core also
 % loads it; guard so we only require it when it is not already present.
 \@ifpackageloaded{tikz}{}{\RequirePackage{tikz}}
 

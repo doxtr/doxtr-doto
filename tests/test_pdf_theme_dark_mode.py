@@ -80,9 +80,9 @@ class TestDoxtrPdfDarkAndBrandTheming:
     def test_aubergine_pdf_light_and_dark_colors_and_wcag(
         self, tmp_path: Path, scheme: str
     ) -> None:
-        pytest.importorskip("doxtr_pdf_theme_core")
+        pytest.importorskip("doxtr_pdf_layout_core")
         pytest.importorskip("doxtr_theme_aubergine")
-        pytest.importorskip("doxtr_pdf_theme_aubergine")
+        pytest.importorskip("doxtr_pdf_layout_atlas")
 
         tex = _build_latex(
             tmp_path,
@@ -144,8 +144,8 @@ class TestDoxtrPdfDarkAndBrandTheming:
         [
             (
                 "core",
-                "doxtr_pdf_theme_core",
-                'extensions = ["doxtr_pdf_theme_core", "doxtr_doto"]\n',
+                "doxtr_pdf_layout_core",
+                'extensions = ["doxtr_pdf_layout_core", "doxtr_doto"]\n',
             ),
             (
                 "solarized",
@@ -161,7 +161,7 @@ class TestDoxtrPdfDarkAndBrandTheming:
         required_ext: str,
         extra_conf: str,
     ) -> None:
-        pytest.importorskip("doxtr_pdf_theme_core")
+        pytest.importorskip("doxtr_pdf_layout_core")
         pytest.importorskip(required_ext)
 
         tex = _build_latex(

@@ -268,7 +268,7 @@ See :doto:`TASK-1`.
 
 
 class TestDoxtrHtmlThemeIntegration:
-    """End-to-end integration tests with doxtr-html-theme-* packages (optional in CI)."""
+    """End-to-end integration tests with doxtr-html-layout-* packages (optional in CI)."""
 
     @pytest.mark.parametrize(
         ("brand_name", "required_module", "conf_text"),
@@ -285,10 +285,10 @@ class TestDoxtrHtmlThemeIntegration:
             ),
             (
                 "core",
-                "doxtr_html_theme_core",
+                "doxtr_html_layout_core",
                 (
                     'project = "Doto Core"\n'
-                    'extensions = ["doxtr_html_theme_core", "doxtr_doto"]\n'
+                    'extensions = ["doxtr_html_layout_core", "doxtr_doto"]\n'
                     'html_theme = "doxtr_core"\n'
                     "doto_sync_on_build = False\n"
                     "doto_auto_create_json = False\n"
@@ -313,7 +313,7 @@ class TestDoxtrHtmlThemeIntegration:
         required_module: str,
         conf_text: str,
     ) -> None:
-        pytest.importorskip("doxtr_html_theme_core")
+        pytest.importorskip("doxtr_html_layout_core")
         pytest.importorskip(required_module)
 
         out = _build_doto_site(tmp_path, brand_name, conf_text)
@@ -377,7 +377,7 @@ class TestDoxtrHtmlThemeIntegration:
                 )
 
     def test_doto_minimal_theme_with_aubergine(self, tmp_path: Path) -> None:
-        pytest.importorskip("doxtr_html_theme_core")
+        pytest.importorskip("doxtr_html_layout_core")
         pytest.importorskip("doxtr_theme_aubergine")
 
         out = _build_doto_site(

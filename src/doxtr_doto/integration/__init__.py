@@ -1,4 +1,4 @@
-"""Integration with doxtr-pdf-theme-core and other tools.
+"""Integration with doxtr-pdf-layout-core and other tools.
 
 This package contains integration with external tools and extensions.
 """

@@ -304,6 +304,16 @@ class TestDoxtrHtmlThemeIntegration:
                     "doto_auto_create_json = False\n"
                 ),
             ),
+            (
+                "grid",
+                "doxtr_theme_grid",
+                (
+                    'project = "Doto Grid"\n'
+                    'extensions = ["doxtr_theme_grid", "doxtr_doto"]\n'
+                    "doto_sync_on_build = False\n"
+                    "doto_auto_create_json = False\n"
+                ),
+            ),
         ],
     )
     def test_doto_renders_with_doxtr_themes_and_meets_wcag_aa(

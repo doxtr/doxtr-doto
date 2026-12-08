@@ -152,6 +152,11 @@ class TestDoxtrPdfDarkAndBrandTheming:
                 "doxtr_theme_solarized",
                 'extensions = ["doxtr_theme_solarized", "doxtr_doto"]\n',
             ),
+            (
+                "grid",
+                "doxtr_theme_grid",
+                'extensions = ["doxtr_theme_grid", "doxtr_doto"]\n',
+            ),
         ],
     )
     def test_core_and_solarized_dark_pdf_colors_and_wcag(

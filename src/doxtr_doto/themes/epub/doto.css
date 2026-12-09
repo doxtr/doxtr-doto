@@ -1,14 +1,251 @@
 /* doto.css - EPUB3 theme for doto Sphinx extension */
-/* Visual parity with HTML doto styling, using --dd-* tokens & Apple Books dark-mode safety */
+/* Visual parity with HTML doto styling, using --dd-* tokens & Apple Books dark-mode safety.
+ * Uses CSS3 selectors and static custom properties for broad EPUB3 reader compatibility,
+ * with Apple Books theme selectors kept in isolated rule blocks. */
+
+/* ---- CSS Custom Properties (light defaults, inherited from --dd-* when present) ---- */
+:root {
+  --doto-font-family: var(--dd-font-sans, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  --doto-font-mono: var(--dd-font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+
+  --doto-bg: var(--dd-bg, #ffffff);
+  --doto-surface: var(--dd-surface, #fafafa);
+  --doto-surface-alt: var(--dd-surface-alt, #eef2f7);
+  --doto-border: var(--dd-border, #d0d7de);
+  --doto-text: var(--dd-text, #212529);
+  --doto-text-muted: var(--dd-text-muted, #495057);
+  --doto-link: var(--dd-link, var(--dd-secondary, var(--dd-primary, #0a58ca)));
+  --doto-primary: var(--dd-primary, #183060);
+  --doto-accent-bg: var(--dd-tint-info, #eff6ff);
+
+  --doto-chip-bg: var(--dd-surface, #f1f5f9);
+  --doto-tag-bg: var(--dd-surface-alt, #eef2f7);
+  --doto-chip-text: var(--dd-text-muted, #334155);
+  --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #ffffff));
+  --doto-on-warning: var(--dd-on-warning, var(--dd-on-primary, var(--dd-bg, #ffffff)));
+  --doto-on-danger: var(--dd-on-danger, var(--dd-on-primary, var(--dd-bg, #ffffff)));
+
+  --doto-overdue-color: var(--dd-danger, #b91c1c);
+  --doto-overdue-bg: var(--dd-tint-danger, #fef2f2);
+  --doto-progress-track-default: var(--dd-border, #e2e8f0);
+  --doto-progress-fill-default: var(--dd-primary, #0a58ca);
+
+  --doto-priority-low: var(--dd-text-muted, #59636e);
+  --doto-priority-medium: var(--dd-primary, #0a58ca);
+  --doto-priority-high: var(--dd-warning, #b45309);
+  --doto-priority-critical: var(--dd-danger, #c82333);
+
+  --doto-status-open: var(--dd-success, #157347);
+  --doto-status-in-progress: var(--dd-info, #1d4ed8);
+  --doto-status-blocked: var(--dd-danger, #c82333);
+  --doto-status-done: var(--dd-text-muted, #59636e);
+}
+
+/* OS dark mode (falls back to WCAG AA dark palette if --dd-* is unset) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --doto-bg: var(--dd-bg, #111827);
+    --doto-surface: var(--dd-surface, #1e2533);
+    --doto-surface-alt: var(--dd-surface-alt, #263144);
+    --doto-border: var(--dd-border, #4a5568);
+    --doto-text: var(--dd-text, #f8f9fa);
+    --doto-text-muted: var(--dd-text-muted, #cbd5e1);
+    --doto-link: var(--dd-link, var(--dd-secondary, var(--dd-primary, #7dd3fc)));
+    --doto-primary: var(--dd-primary, #6ea8fe);
+    --doto-accent-bg: var(--dd-tint-info, #1e2d42);
+
+    --doto-chip-bg: var(--dd-surface, #1e2533);
+    --doto-tag-bg: var(--dd-surface-alt, #263144);
+    --doto-chip-text: var(--dd-text-muted, #cbd5e1);
+    --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #111318));
+    --doto-on-warning: var(--dd-on-warning, var(--dd-on-primary, var(--dd-bg, #111318)));
+    --doto-on-danger: var(--dd-on-danger, var(--dd-on-primary, var(--dd-bg, #111318)));
+
+    --doto-overdue-color: var(--dd-danger, #fca5a5);
+    --doto-overdue-bg: var(--dd-tint-danger, #3b1d24);
+    --doto-progress-track-default: var(--dd-border, #4a5568);
+    --doto-progress-fill-default: var(--dd-primary, #6ea8fe);
+
+    --doto-priority-low: var(--dd-text-muted, #adb5bd);
+    --doto-priority-medium: var(--dd-primary, #6ea8fe);
+    --doto-priority-high: var(--dd-warning, #ffb86c);
+    --doto-priority-critical: var(--dd-danger, #ff6b6b);
+
+    --doto-status-open: var(--dd-success, #6dd094);
+    --doto-status-in-progress: var(--dd-info, #6edff6);
+    --doto-status-blocked: var(--dd-danger, #ff6b6b);
+    --doto-status-done: var(--dd-text-muted, #adb5bd);
+  }
+}
+
+/* Explicit light reader toggles (must follow @media so fixed-light overrides OS dark;
+   declaring on body also re-evaluates --doto-* against body-scoped --dd-* tokens) */
+html[data-color-scheme="light"],
+html[data-theme="light"],
+html.light,
+html.theme-light,
+body[data-theme="light"],
+body.light,
+body.theme-light,
+body.doxtr-scheme-light {
+  --doto-bg: var(--dd-bg, #ffffff);
+  --doto-surface: var(--dd-surface, #fafafa);
+  --doto-surface-alt: var(--dd-surface-alt, #eef2f7);
+  --doto-border: var(--dd-border, #d0d7de);
+  --doto-text: var(--dd-text, #212529);
+  --doto-text-muted: var(--dd-text-muted, #495057);
+  --doto-link: var(--dd-link, var(--dd-secondary, var(--dd-primary, #0a58ca)));
+  --doto-primary: var(--dd-primary, #183060);
+  --doto-accent-bg: var(--dd-tint-info, #eff6ff);
+
+  --doto-chip-bg: var(--dd-surface, #f1f5f9);
+  --doto-tag-bg: var(--dd-surface-alt, #eef2f7);
+  --doto-chip-text: var(--dd-text-muted, #334155);
+  --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #ffffff));
+  --doto-on-warning: var(--dd-on-warning, var(--dd-on-primary, var(--dd-bg, #ffffff)));
+  --doto-on-danger: var(--dd-on-danger, var(--dd-on-primary, var(--dd-bg, #ffffff)));
+
+  --doto-overdue-color: var(--dd-danger, #b91c1c);
+  --doto-overdue-bg: var(--dd-tint-danger, #fef2f2);
+  --doto-progress-track-default: var(--dd-border, #e2e8f0);
+  --doto-progress-fill-default: var(--dd-primary, #0a58ca);
+
+  --doto-priority-low: var(--dd-text-muted, #59636e);
+  --doto-priority-medium: var(--dd-primary, #0a58ca);
+  --doto-priority-high: var(--dd-warning, #b45309);
+  --doto-priority-critical: var(--dd-danger, #c82333);
+
+  --doto-status-open: var(--dd-success, #157347);
+  --doto-status-in-progress: var(--dd-info, #1d4ed8);
+  --doto-status-blocked: var(--dd-danger, #c82333);
+  --doto-status-done: var(--dd-text-muted, #59636e);
+}
+
+/* Explicit dark reader toggles (re-evaluates --doto-* against body-scoped --dd-* tokens too) */
+html[data-color-scheme="dark"],
+html[data-theme="dark"],
+html.dark,
+html.theme-dark,
+body[data-theme="dark"],
+body.dark,
+body.theme-dark,
+body.doxtr-scheme-dark {
+  --doto-bg: var(--dd-bg, #111827);
+  --doto-surface: var(--dd-surface, #1e2533);
+  --doto-surface-alt: var(--dd-surface-alt, #263144);
+  --doto-border: var(--dd-border, #4a5568);
+  --doto-text: var(--dd-text, #f8f9fa);
+  --doto-text-muted: var(--dd-text-muted, #cbd5e1);
+  --doto-link: var(--dd-link, var(--dd-secondary, var(--dd-primary, #7dd3fc)));
+  --doto-primary: var(--dd-primary, #6ea8fe);
+  --doto-accent-bg: var(--dd-tint-info, #1e2d42);
+
+  --doto-chip-bg: var(--dd-surface, #1e2533);
+  --doto-tag-bg: var(--dd-surface-alt, #263144);
+  --doto-chip-text: var(--dd-text-muted, #cbd5e1);
+  --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #111318));
+  --doto-on-warning: var(--dd-on-warning, var(--dd-on-primary, var(--dd-bg, #111318)));
+  --doto-on-danger: var(--dd-on-danger, var(--dd-on-primary, var(--dd-bg, #111318)));
+
+  --doto-overdue-color: var(--dd-danger, #fca5a5);
+  --doto-overdue-bg: var(--dd-tint-danger, #3b1d24);
+  --doto-progress-track-default: var(--dd-border, #4a5568);
+  --doto-progress-fill-default: var(--dd-primary, #6ea8fe);
+
+  --doto-priority-low: var(--dd-text-muted, #adb5bd);
+  --doto-priority-medium: var(--dd-primary, #6ea8fe);
+  --doto-priority-high: var(--dd-warning, #ffb86c);
+  --doto-priority-critical: var(--dd-danger, #ff6b6b);
+
+  --doto-status-open: var(--dd-success, #6dd094);
+  --doto-status-in-progress: var(--dd-info, #6edff6);
+  --doto-status-blocked: var(--dd-danger, #ff6b6b);
+  --doto-status-done: var(--dd-text-muted, #adb5bd);
+}
+
+/* Apple Books light themes (isolated selector block for EPUB parser compatibility) */
+:root[__ibooks_internal_theme*="White"],
+:root[__ibooks_internal_theme*="Sepia"] {
+  --doto-bg: var(--dd-bg, #ffffff);
+  --doto-surface: var(--dd-surface, #fafafa);
+  --doto-surface-alt: var(--dd-surface-alt, #eef2f7);
+  --doto-border: var(--dd-border, #d0d7de);
+  --doto-text: var(--dd-text, #212529);
+  --doto-text-muted: var(--dd-text-muted, #495057);
+  --doto-link: var(--dd-link, var(--dd-secondary, var(--dd-primary, #0a58ca)));
+  --doto-primary: var(--dd-primary, #183060);
+  --doto-accent-bg: var(--dd-tint-info, #eff6ff);
+
+  --doto-chip-bg: var(--dd-surface, #f1f5f9);
+  --doto-tag-bg: var(--dd-surface-alt, #eef2f7);
+  --doto-chip-text: var(--dd-text-muted, #334155);
+  --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #ffffff));
+  --doto-on-warning: var(--dd-on-warning, var(--dd-on-primary, var(--dd-bg, #ffffff)));
+  --doto-on-danger: var(--dd-on-danger, var(--dd-on-primary, var(--dd-bg, #ffffff)));
+
+  --doto-overdue-color: var(--dd-danger, #b91c1c);
+  --doto-overdue-bg: var(--dd-tint-danger, #fef2f2);
+  --doto-progress-track-default: var(--dd-border, #e2e8f0);
+  --doto-progress-fill-default: var(--dd-primary, #0a58ca);
+
+  --doto-priority-low: var(--dd-text-muted, #59636e);
+  --doto-priority-medium: var(--dd-primary, #0a58ca);
+  --doto-priority-high: var(--dd-warning, #b45309);
+  --doto-priority-critical: var(--dd-danger, #c82333);
+
+  --doto-status-open: var(--dd-success, #157347);
+  --doto-status-in-progress: var(--dd-info, #1d4ed8);
+  --doto-status-blocked: var(--dd-danger, #c82333);
+  --doto-status-done: var(--dd-text-muted, #59636e);
+}
+
+/* Apple Books dark themes (isolated selector block for EPUB parser compatibility) */
+:root[__ibooks_internal_theme*="Night"],
+:root[__ibooks_internal_theme*="Gray"],
+:root[__ibooks_internal_theme*="Quiet"],
+:root[__ibooks_internal_theme*="Dark"],
+:root[__ibooks_internal_theme*="Black"] {
+  --doto-bg: var(--dd-bg, #111827);
+  --doto-surface: var(--dd-surface, #1e2533);
+  --doto-surface-alt: var(--dd-surface-alt, #263144);
+  --doto-border: var(--dd-border, #4a5568);
+  --doto-text: var(--dd-text, #f8f9fa);
+  --doto-text-muted: var(--dd-text-muted, #cbd5e1);
+  --doto-link: var(--dd-link, var(--dd-secondary, var(--dd-primary, #7dd3fc)));
+  --doto-primary: var(--dd-primary, #6ea8fe);
+  --doto-accent-bg: var(--dd-tint-info, #1e2d42);
+
+  --doto-chip-bg: var(--dd-surface, #1e2533);
+  --doto-tag-bg: var(--dd-surface-alt, #263144);
+  --doto-chip-text: var(--dd-text-muted, #cbd5e1);
+  --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #111318));
+  --doto-on-warning: var(--dd-on-warning, var(--dd-on-primary, var(--dd-bg, #111318)));
+  --doto-on-danger: var(--dd-on-danger, var(--dd-on-primary, var(--dd-bg, #111318)));
+
+  --doto-overdue-color: var(--dd-danger, #fca5a5);
+  --doto-overdue-bg: var(--dd-tint-danger, #3b1d24);
+  --doto-progress-track-default: var(--dd-border, #4a5568);
+  --doto-progress-fill-default: var(--dd-primary, #6ea8fe);
+
+  --doto-priority-low: var(--dd-text-muted, #adb5bd);
+  --doto-priority-medium: var(--dd-primary, #6ea8fe);
+  --doto-priority-high: var(--dd-warning, #ffb86c);
+  --doto-priority-critical: var(--dd-danger, #ff6b6b);
+
+  --doto-status-open: var(--dd-success, #6dd094);
+  --doto-status-in-progress: var(--dd-info, #6edff6);
+  --doto-status-blocked: var(--dd-danger, #ff6b6b);
+  --doto-status-done: var(--dd-text-muted, #adb5bd);
+}
 
 /* ---- Single Task Box ---- */
 .doto {
   background-color: #fafafa;
-  background-color: var(--dd-surface, #fafafa);
+  background-color: var(--doto-surface);
   color: #212529;
-  color: var(--dd-text, #212529);
+  color: var(--doto-text);
   border: 1px solid #d0d7de;
-  border: 1px solid var(--dd-border, #d0d7de);
+  border: 1px solid var(--doto-border);
   border-radius: 6px;
   margin: 1em 0;
   padding: 0;
@@ -18,24 +255,24 @@
 }
 
 .doto.doto-priority-low {
-  border-left: 4px solid var(--dd-text-muted, #59636e);
+  border-left: 4px solid var(--doto-priority-low);
 }
 
 .doto.doto-priority-medium {
-  border-left: 4px solid var(--dd-primary, #0a58ca);
+  border-left: 4px solid var(--doto-priority-medium);
 }
 
 .doto.doto-priority-high {
-  border-left: 4px solid var(--dd-warning, #b45309);
+  border-left: 4px solid var(--doto-priority-high);
 }
 
 .doto.doto-priority-critical {
-  border-left: 4px solid var(--dd-danger, #c82333);
+  border-left: 4px solid var(--doto-priority-critical);
 }
 
 .doto.doto-overdue {
-  background-color: var(--dd-tint-danger, #fdecea);
-  border-color: var(--dd-danger, #c82333);
+  background-color: var(--doto-overdue-bg);
+  border-color: var(--doto-overdue-color);
 }
 
 /* Task header bar */
@@ -46,19 +283,19 @@
   gap: 0.45em 0.65em;
   padding: 0.6em 0.85em;
   background-color: #eef2f7;
-  background-color: var(--dd-surface-alt, #eef2f7);
+  background-color: var(--doto-surface-alt);
   color: #212529;
-  color: var(--dd-text, #212529);
-  border-bottom: 1px solid var(--dd-border, #d0d7de);
+  color: var(--doto-text);
+  border-bottom: 1px solid var(--doto-border);
   font-weight: 600;
 }
 
 .doto-id {
-  font-family: var(--dd-font-mono, ui-monospace, monospace);
+  font-family: var(--doto-font-mono);
   font-size: 0.82em;
-  color: var(--dd-text-muted, #495057);
-  background-color: var(--dd-surface, #fafafa);
-  border: 1px solid var(--dd-border, #d0d7de);
+  color: var(--doto-text-muted);
+  background-color: var(--doto-surface);
+  border: 1px solid var(--doto-border);
   padding: 0.1em 0.4em;
   border-radius: 3px;
 }
@@ -67,7 +304,7 @@
   flex: 1 1 10em;
   font-weight: 700;
   font-size: 1em;
-  color: var(--dd-text, #212529);
+  color: var(--doto-text);
 }
 
 .doto-priority,
@@ -82,53 +319,53 @@
 }
 
 .doto-priority-low .doto-priority {
-  background-color: var(--dd-text-muted, #59636e);
-  color: var(--dd-bg, #ffffff);
-  -webkit-text-fill-color: var(--dd-bg, #ffffff);
+  background-color: var(--doto-priority-low);
+  color: var(--doto-badge-fg);
+  -webkit-text-fill-color: var(--doto-badge-fg);
 }
 
 .doto-priority-medium .doto-priority {
-  background-color: var(--dd-primary, #0a58ca);
-  color: var(--dd-on-primary, var(--dd-bg, #ffffff));
-  -webkit-text-fill-color: var(--dd-on-primary, var(--dd-bg, #ffffff));
+  background-color: var(--doto-priority-medium);
+  color: var(--doto-badge-fg);
+  -webkit-text-fill-color: var(--doto-badge-fg);
 }
 
 .doto-priority-high .doto-priority {
-  background-color: var(--dd-warning, #b45309);
-  color: var(--dd-on-warning, var(--dd-bg, #ffffff));
-  -webkit-text-fill-color: var(--dd-on-warning, var(--dd-bg, #ffffff));
+  background-color: var(--doto-priority-high);
+  color: var(--doto-on-warning);
+  -webkit-text-fill-color: var(--doto-on-warning);
 }
 
 .doto-priority-critical .doto-priority {
-  background-color: var(--dd-danger, #c82333);
-  color: var(--dd-on-danger, var(--dd-bg, #ffffff));
-  -webkit-text-fill-color: var(--dd-on-danger, var(--dd-bg, #ffffff));
+  background-color: var(--doto-priority-critical);
+  color: var(--doto-on-danger);
+  -webkit-text-fill-color: var(--doto-on-danger);
 }
 
 .doto-status {
-  border: 1px solid var(--dd-border, #d0d7de);
-  background-color: var(--dd-bg, #ffffff);
-  color: var(--dd-text-muted, #495057);
+  border: 1px solid var(--doto-border);
+  background-color: var(--doto-bg);
+  color: var(--doto-text-muted);
 }
 
 .doto-status-open .doto-status {
-  border-color: var(--dd-success, #157347);
-  color: var(--dd-success, #157347);
+  border-color: var(--doto-status-open);
+  color: var(--doto-status-open);
 }
 
 .doto-status-in-progress .doto-status {
-  border-color: var(--dd-info, #1d4ed8);
-  color: var(--dd-info, #1d4ed8);
+  border-color: var(--doto-status-in-progress);
+  color: var(--doto-status-in-progress);
 }
 
 .doto-status-blocked .doto-status {
-  border-color: var(--dd-danger, #c82333);
-  color: var(--dd-danger, #c82333);
+  border-color: var(--doto-status-blocked);
+  color: var(--doto-status-blocked);
 }
 
 .doto-status-done .doto-status {
-  border-color: var(--dd-border, #d0d7de);
-  color: var(--dd-text-muted, #59636e);
+  border-color: var(--doto-border);
+  color: var(--doto-status-done);
 }
 
 /* Task metadata bar */
@@ -139,9 +376,9 @@
   gap: 0.35em 0.7em;
   padding: 0.45em 0.85em;
   font-size: 0.84em;
-  color: var(--dd-text-muted, #495057);
-  background-color: var(--dd-surface, #fafafa);
-  border-bottom: 1px solid var(--dd-border, #d0d7de);
+  color: var(--doto-text-muted);
+  background-color: var(--doto-surface);
+  border-bottom: 1px solid var(--doto-border);
   page-break-inside: avoid;
   break-inside: avoid;
 }
@@ -152,7 +389,7 @@
 }
 
 .doto-assignee-link {
-  color: var(--dd-link, var(--dd-secondary, #1d4ed8));
+  color: var(--doto-link);
 }
 
 .doto-due::before {
@@ -161,7 +398,7 @@
 }
 
 .doto-due.doto-overdue {
-  color: var(--dd-danger, #c82333);
+  color: var(--doto-overdue-color);
   font-weight: 700;
 }
 
@@ -181,7 +418,7 @@
   gap: 0.15em;
   margin-top: 0.2em;
   font-size: 0.82em;
-  color: var(--dd-text-muted, #495057);
+  color: var(--doto-text-muted);
 }
 
 .doto-tags {
@@ -192,9 +429,9 @@
 
 .doto-tag {
   display: inline-block;
-  background-color: var(--dd-surface-alt, #e9ecef);
-  color: var(--dd-text, #212529);
-  border: 1px solid var(--dd-border, #d0d7de);
+  background-color: var(--doto-tag-bg);
+  color: var(--doto-text);
+  border: 1px solid var(--doto-border);
   border-radius: 3px;
   padding: 0.08em 0.38em;
   font-size: 0.82em;
@@ -204,7 +441,7 @@
 .doto-progress {
   width: 100%;
   height: 6px;
-  background-color: var(--dd-border, #e9ecef);
+  background-color: var(--doto-progress-track, var(--doto-progress-track-default));
   border-radius: 3px;
   margin-top: 0.25em;
   overflow: hidden;
@@ -212,11 +449,11 @@
 
 .doto-progress-bar {
   height: 100%;
-  background-color: var(--dd-primary, #0a58ca);
+  background-color: var(--doto-progress-fill, var(--doto-progress-fill-default));
   border-radius: 3px;
 }
 
-/* Task body */
+/* Task body & SVG card framing */
 .doto.doto-svg {
   border-radius: 10px;
 }
@@ -227,9 +464,21 @@
   height: auto;
 }
 
+.doto-card-svg .doto-title {
+  font-size: 16px;
+}
+
 .doto-body {
   padding: 0.75em 0.85em;
-  color: var(--dd-text, #212529);
+  color: var(--doto-text);
+}
+
+.doto.doto-svg .doto-body {
+  border-top: 1px solid var(--doto-border);
+}
+
+.doto.doto-svg.doto-overdue .doto-body {
+  border-top-color: var(--doto-overdue-color);
 }
 
 .doto-body:empty {
@@ -253,9 +502,9 @@
   list-style: none;
   padding: 0;
   margin: 0;
-  border: 1px solid var(--dd-border, #d0d7de);
+  border: 1px solid var(--doto-border);
   border-radius: 6px;
-  background-color: var(--dd-surface, #fafafa);
+  background-color: var(--doto-surface);
 }
 
 .doto-list-item {
@@ -264,8 +513,8 @@
   align-items: center;
   gap: 0.35em 0.55em;
   padding: 0.55em 0.8em;
-  border-bottom: 1px solid var(--dd-border, #d0d7de);
-  color: var(--dd-text, #212529);
+  border-bottom: 1px solid var(--doto-border);
+  color: var(--doto-text);
   page-break-inside: avoid;
   break-inside: avoid;
 }
@@ -275,11 +524,11 @@
 }
 
 .doto-list-id {
-  font-family: var(--dd-font-mono, ui-monospace, monospace);
+  font-family: var(--doto-font-mono);
   font-size: 0.82em;
-  color: var(--dd-text-muted, #495057);
-  background-color: var(--dd-surface-alt, #e9ecef);
-  border: 1px solid var(--dd-border, #d0d7de);
+  color: var(--doto-text-muted);
+  background-color: var(--doto-surface-alt);
+  border: 1px solid var(--doto-border);
   padding: 0.1em 0.35em;
   border-radius: 3px;
 }
@@ -292,23 +541,23 @@
   font-size: 0.75em;
   font-weight: 700;
   text-transform: uppercase;
-  color: var(--dd-primary, #0a58ca);
+  color: var(--doto-priority-medium);
 }
 
 .doto-list-status {
   font-size: 0.8em;
-  color: var(--dd-text-muted, #495057);
+  color: var(--doto-text-muted);
 }
 
 .doto-list-assignee {
   font-size: 0.85em;
-  color: var(--dd-link, var(--dd-secondary, #1d4ed8));
+  color: var(--doto-link);
 }
 
 .doto-list-empty,
 .doto-summary-empty,
 .doto-archive-empty {
-  color: var(--dd-text-muted, #495057);
+  color: var(--doto-text-muted);
   font-style: italic;
   padding: 0.75em;
 }
@@ -362,23 +611,23 @@
   padding: 0.42em 0.6em;
   text-align: left;
   vertical-align: top;
-  border: 1px solid var(--dd-border, #d0d7de);
-  color: var(--dd-text, #212529);
+  border: 1px solid var(--doto-border);
+  color: var(--doto-text);
 }
 
 .doto-table thead th,
 .doto-archive-table thead th {
   font-weight: 700;
-  background-color: var(--dd-surface-alt, #eef2f7);
-  color: var(--dd-primary, #183060);
-  -webkit-text-fill-color: var(--dd-primary, #183060);
-  border-top: 2px solid var(--dd-primary, #183060);
-  border-bottom: 2px solid var(--dd-primary, #183060);
+  background-color: var(--doto-surface-alt);
+  color: var(--doto-primary);
+  -webkit-text-fill-color: var(--doto-primary);
+  border-top: 2px solid var(--doto-primary);
+  border-bottom: 2px solid var(--doto-primary);
 }
 
 .doto-col-id,
 .doto-archive-id {
-  font-family: var(--dd-font-mono, ui-monospace, monospace);
+  font-family: var(--doto-font-mono);
   font-size: 0.84em;
   white-space: nowrap;
 }
@@ -406,7 +655,7 @@
 }
 
 .doto-table tr.doto-overdue {
-  background-color: var(--dd-tint-danger, #fdecea);
+  background-color: var(--doto-overdue-bg);
 }
 
 /* ---- Cards View ---- */
@@ -418,9 +667,9 @@
 
 .doto-card {
   flex: 1 1 16em;
-  background-color: var(--dd-surface, #fafafa);
-  color: var(--dd-text, #212529);
-  border: 1px solid var(--dd-border, #d0d7de);
+  background-color: var(--doto-surface);
+  color: var(--doto-text);
+  border: 1px solid var(--doto-border);
   border-radius: 6px;
   padding: 0.65em 0.8em;
   margin-bottom: 0.5em;
@@ -429,24 +678,24 @@
 }
 
 .doto-card.doto-overdue {
-  background-color: var(--dd-tint-danger, #fdecea);
-  border-color: var(--dd-danger, #c82333);
+  background-color: var(--doto-overdue-bg);
+  border-color: var(--doto-overdue-color);
 }
 
 .doto-card.doto-priority-low {
-  border-left: 4px solid var(--dd-text-muted, #59636e);
+  border-left: 4px solid var(--doto-priority-low);
 }
 
 .doto-card.doto-priority-medium {
-  border-left: 4px solid var(--dd-primary, #0a58ca);
+  border-left: 4px solid var(--doto-priority-medium);
 }
 
 .doto-card.doto-priority-high {
-  border-left: 4px solid var(--dd-warning, #b45309);
+  border-left: 4px solid var(--doto-priority-high);
 }
 
 .doto-card.doto-priority-critical {
-  border-left: 4px solid var(--dd-danger, #c82333);
+  border-left: 4px solid var(--doto-priority-critical);
 }
 
 .doto-card-header {
@@ -458,11 +707,11 @@
 }
 
 .doto-card-id {
-  font-family: var(--dd-font-mono, ui-monospace, monospace);
+  font-family: var(--doto-font-mono);
   font-size: 0.8em;
-  color: var(--dd-text-muted, #495057);
-  background-color: var(--dd-surface-alt, #e9ecef);
-  border: 1px solid var(--dd-border, #d0d7de);
+  color: var(--doto-text-muted);
+  background-color: var(--doto-surface-alt);
+  border: 1px solid var(--doto-border);
   padding: 0.08em 0.35em;
   border-radius: 3px;
 }
@@ -473,16 +722,16 @@
   text-transform: uppercase;
   padding: 0.1em 0.4em;
   border-radius: 3px;
-  background-color: var(--dd-surface-alt, #e9ecef);
-  color: var(--dd-text, #212529);
-  border: 1px solid var(--dd-border, #d0d7de);
+  background-color: var(--doto-surface-alt);
+  color: var(--doto-text);
+  border: 1px solid var(--doto-border);
 }
 
 .doto-card-title {
   display: block;
   font-weight: 700;
   margin-bottom: 0.35em;
-  color: var(--dd-text, #212529);
+  color: var(--doto-text);
 }
 
 .doto-card-meta {
@@ -490,7 +739,7 @@
   flex-wrap: wrap;
   gap: 0.35em 0.6em;
   font-size: 0.8em;
-  color: var(--dd-text-muted, #495057);
+  color: var(--doto-text-muted);
 }
 
 .doto-card-assignee::before {
@@ -525,8 +774,8 @@
 .doto-kanban-column {
   flex: 1 1 13em;
   min-width: 12em;
-  background-color: var(--dd-surface, #fafafa);
-  border: 1px solid var(--dd-border, #d0d7de);
+  background-color: var(--doto-surface);
+  border: 1px solid var(--doto-border);
   border-radius: 6px;
   padding: 0.55em;
   page-break-inside: avoid;
@@ -540,14 +789,14 @@
   font-weight: 700;
   padding-bottom: 0.35em;
   margin-bottom: 0.45em;
-  border-bottom: 2px solid var(--dd-primary, #183060);
-  color: var(--dd-primary, #183060);
+  border-bottom: 2px solid var(--doto-primary);
+  color: var(--doto-primary);
 }
 
 .doto-kanban-column-count {
-  background-color: var(--dd-surface-alt, #eef2f7);
-  color: var(--dd-text, #212529);
-  border: 1px solid var(--dd-border, #d0d7de);
+  background-color: var(--doto-surface-alt);
+  color: var(--doto-text);
+  border: 1px solid var(--doto-border);
   border-radius: 999px;
   padding: 0.05em 0.5em;
   font-size: 0.8em;
@@ -560,24 +809,24 @@
 }
 
 .doto-kanban-card {
-  background-color: var(--dd-bg, #ffffff);
-  color: var(--dd-text, #212529);
-  border: 1px solid var(--dd-border, #d0d7de);
-  border-left: 4px solid var(--dd-primary, #0a58ca);
+  background-color: var(--doto-bg);
+  color: var(--doto-text);
+  border: 1px solid var(--doto-border);
+  border-left: 4px solid var(--doto-priority-medium);
   border-radius: 5px;
   padding: 0.45em 0.55em;
   margin-bottom: 0.45em;
 }
 
-.doto-kanban-card.doto-priority-critical { border-left-color: var(--dd-danger, #c82333); }
-.doto-kanban-card.doto-priority-high { border-left-color: var(--dd-warning, #b45309); }
-.doto-kanban-card.doto-priority-low { border-left-color: var(--dd-text-muted, #59636e); }
+.doto-kanban-card.doto-priority-critical { border-left-color: var(--doto-priority-critical); }
+.doto-kanban-card.doto-priority-high { border-left-color: var(--doto-priority-high); }
+.doto-kanban-card.doto-priority-low { border-left-color: var(--doto-priority-low); }
 
 .doto-kanban-card-header {
   display: flex;
   justify-content: space-between;
   font-size: 0.78em;
-  color: var(--dd-text-muted, #495057);
+  color: var(--doto-text-muted);
 }
 
 .doto-kanban-card-title {
@@ -591,7 +840,7 @@
   flex-wrap: wrap;
   gap: 0.3em;
   font-size: 0.76em;
-  color: var(--dd-text-muted, #495057);
+  color: var(--doto-text-muted);
 }
 
 /* ---- Calendar View (static EPUB: show tasks without JS) ---- */
@@ -603,7 +852,7 @@
   font-weight: 700;
   font-size: 1.05em;
   margin-bottom: 0.4em;
-  color: var(--dd-primary, #183060);
+  color: var(--doto-primary);
 }
 
 .doto-calendar-grid {
@@ -616,29 +865,29 @@
 .doto-calendar-weekday {
   text-align: center;
   padding: 0.3em;
-  background-color: var(--dd-surface-alt, #eef2f7);
-  color: var(--dd-primary, #183060);
-  -webkit-text-fill-color: var(--dd-primary, #183060);
-  border: 1px solid var(--dd-border, #d0d7de);
+  background-color: var(--doto-surface-alt);
+  color: var(--doto-primary);
+  -webkit-text-fill-color: var(--doto-primary);
+  border: 1px solid var(--doto-border);
   font-weight: 700;
 }
 
 .doto-calendar-day {
   vertical-align: top;
-  border: 1px solid var(--dd-border, #d0d7de);
-  background-color: var(--dd-bg, #ffffff);
-  color: var(--dd-text, #212529);
+  border: 1px solid var(--doto-border);
+  background-color: var(--doto-bg);
+  color: var(--doto-text);
   padding: 0.22em;
   min-height: 3.2em;
 }
 
 .doto-calendar-day-other {
-  background-color: var(--dd-surface, #fafafa);
-  color: var(--dd-text-muted, #59636e);
+  background-color: var(--doto-surface);
+  color: var(--doto-text-muted);
 }
 
 .doto-calendar-day-has-tasks {
-  background-color: var(--dd-tint-info, #eff6ff);
+  background-color: var(--doto-accent-bg);
 }
 
 .doto-calendar-day-number {
@@ -653,8 +902,8 @@
 .doto-calendar-day-count {
   display: inline-block;
   margin-left: 0.2em;
-  background-color: var(--dd-primary, #0a58ca);
-  color: var(--dd-on-primary, var(--dd-bg, #ffffff));
+  background-color: var(--doto-priority-medium);
+  color: var(--doto-badge-fg);
   border-radius: 999px;
   font-size: 0.75em;
   padding: 0 0.35em;
@@ -676,21 +925,21 @@
 .doto-calendar-unscheduled {
   margin-top: 0.6em;
   padding: 0.45em 0.6em;
-  background-color: var(--dd-surface, #fafafa);
-  border: 1px solid var(--dd-border, #d0d7de);
+  background-color: var(--doto-surface);
+  border: 1px solid var(--doto-border);
   border-radius: 4px;
 }
 
 .doto-calendar-unscheduled-title {
   font-weight: 700;
-  color: var(--dd-text, #212529);
+  color: var(--doto-text);
 }
 
 /* ---- Email View (static EPUB layout) ---- */
 .doto-email {
-  border: 1px solid var(--dd-border, #d0d7de);
-  background-color: var(--dd-surface, #fafafa);
-  color: var(--dd-text, #212529);
+  border: 1px solid var(--doto-border);
+  background-color: var(--doto-surface);
+  color: var(--doto-text);
   border-radius: 6px;
   padding: 0.55em;
   margin: 0.85em 0;
@@ -702,27 +951,27 @@
   gap: 0.35em;
   padding-bottom: 0.45em;
   margin-bottom: 0.45em;
-  border-bottom: 1px solid var(--dd-border, #d0d7de);
+  border-bottom: 1px solid var(--doto-border);
 }
 
 .doto-email-tree-node {
   display: inline-flex;
   gap: 0.35em;
-  background-color: var(--dd-bg, #ffffff);
-  border: 1px solid var(--dd-border, #d0d7de);
+  background-color: var(--doto-bg);
+  border: 1px solid var(--doto-border);
   border-radius: 4px;
   padding: 0.2em 0.5em;
   font: inherit;
   font-size: 0.82em;
-  color: var(--dd-text, #212529);
+  color: var(--doto-text);
 }
 
 .doto-email-list {
   list-style: none;
   margin: 0 0 0.5em 0;
   padding: 0;
-  border: 1px solid var(--dd-border, #d0d7de);
-  background-color: var(--dd-bg, #ffffff);
+  border: 1px solid var(--doto-border);
+  background-color: var(--doto-bg);
   border-radius: 4px;
 }
 
@@ -730,12 +979,12 @@
   display: flex;
   gap: 0.45em;
   padding: 0.35em 0.55em;
-  border-bottom: 1px solid var(--dd-border, #d0d7de);
+  border-bottom: 1px solid var(--doto-border);
   font-size: 0.86em;
 }
 
 .doto-email-list-id {
-  font-family: var(--dd-font-mono, ui-monospace, monospace);
+  font-family: var(--doto-font-mono);
   font-weight: 600;
 }
 
@@ -744,13 +993,13 @@
 }
 
 .doto-email-list-status {
-  color: var(--dd-text-muted, #495057);
+  color: var(--doto-text-muted);
   font-size: 0.85em;
 }
 
 .doto-email-detail {
-  background-color: var(--dd-bg, #ffffff);
-  border: 1px solid var(--dd-border, #d0d7de);
+  background-color: var(--doto-bg);
+  border: 1px solid var(--doto-border);
   border-radius: 4px;
   padding: 0.55em 0.7em;
 }
@@ -768,27 +1017,27 @@
 
 /* ---- Cross-reference Badge ---- */
 .doto-ref {
-  font-family: var(--dd-font-mono, ui-monospace, monospace);
+  font-family: var(--doto-font-mono);
   font-size: 0.9em;
-  color: var(--dd-link, var(--dd-secondary, #1d4ed8));
-  background-color: var(--dd-tint-info, #eff6ff);
+  color: var(--doto-link);
+  background-color: var(--doto-accent-bg);
   padding: 0.08em 0.3em;
   border-radius: 3px;
   text-decoration: none;
 }
 
 .doto-broken-ref {
-  color: var(--dd-danger, #c82333);
-  border: 1px solid var(--dd-danger, #c82333);
+  color: var(--doto-priority-critical);
+  border: 1px solid var(--doto-priority-critical);
 }
 
 /* ---- Summary KPI Boxes & Charts ---- */
 .doto-summary {
   margin: 1em 0;
   padding: 0.85em;
-  background-color: var(--dd-surface, #fafafa);
-  color: var(--dd-text, #212529);
-  border: 1px solid var(--dd-border, #d0d7de);
+  background-color: var(--doto-surface);
+  color: var(--doto-text);
+  border: 1px solid var(--doto-border);
   border-radius: 6px;
 }
 
@@ -812,9 +1061,9 @@
   min-width: 5.4em;
   flex: 1 1 5.4em;
   padding: 0.55em 0.7em;
-  background-color: var(--dd-bg, #ffffff);
-  border: 1px solid var(--dd-border, #d0d7de);
-  border-top: 3px solid var(--dd-primary, #183060);
+  background-color: var(--doto-bg);
+  border: 1px solid var(--doto-border);
+  border-top: 3px solid var(--doto-primary);
   border-radius: 6px;
   text-align: center;
 }
@@ -824,7 +1073,7 @@
   font-size: 1.45em;
   font-weight: 700;
   line-height: 1.15;
-  color: var(--dd-primary, #183060);
+  color: var(--doto-primary);
 }
 
 .doto-summary-stat-label {
@@ -832,28 +1081,28 @@
   font-size: 0.75em;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--dd-text-muted, #495057);
+  color: var(--doto-text-muted);
   margin-top: 0.2em;
 }
 
-.doto-summary-status-open { border-top-color: var(--dd-success, #15803d); }
-.doto-summary-status-open .doto-summary-stat-value { color: var(--dd-success, #15803d); }
+.doto-summary-status-open { border-top-color: var(--doto-status-open); }
+.doto-summary-status-open .doto-summary-stat-value { color: var(--doto-status-open); }
 
-.doto-summary-status-in-progress { border-top-color: var(--dd-info, #1d4ed8); }
-.doto-summary-status-in-progress .doto-summary-stat-value { color: var(--dd-info, #1d4ed8); }
+.doto-summary-status-in-progress { border-top-color: var(--doto-status-in-progress); }
+.doto-summary-status-in-progress .doto-summary-stat-value { color: var(--doto-status-in-progress); }
 
 .doto-summary-status-blocked,
-.doto-summary-priority-critical { border-top-color: var(--dd-danger, #b91c1c); }
+.doto-summary-priority-critical { border-top-color: var(--doto-priority-critical); }
 .doto-summary-status-blocked .doto-summary-stat-value,
-.doto-summary-priority-critical .doto-summary-stat-value { color: var(--dd-danger, #b91c1c); }
+.doto-summary-priority-critical .doto-summary-stat-value { color: var(--doto-priority-critical); }
 
-.doto-summary-priority-high { border-top-color: var(--dd-warning, #b45309); }
-.doto-summary-priority-high .doto-summary-stat-value { color: var(--dd-warning, #b45309); }
+.doto-summary-priority-high { border-top-color: var(--doto-priority-high); }
+.doto-summary-priority-high .doto-summary-stat-value { color: var(--doto-priority-high); }
 
 .doto-summary-status-done,
-.doto-summary-priority-low { border-top-color: var(--dd-text-muted, #59636e); }
+.doto-summary-priority-low { border-top-color: var(--doto-status-done); }
 .doto-summary-status-done .doto-summary-stat-value,
-.doto-summary-priority-low .doto-summary-stat-value { color: var(--dd-text-muted, #59636e); }
+.doto-summary-priority-low .doto-summary-stat-value { color: var(--doto-status-done); }
 
 .doto-charts {
   display: flex;
@@ -863,8 +1112,8 @@
 }
 
 .doto-chart {
-  background-color: var(--dd-bg, #ffffff);
-  border: 1px solid var(--dd-border, #d0d7de);
+  background-color: var(--doto-bg);
+  border: 1px solid var(--doto-border);
   border-radius: 6px;
   padding: 0.4em;
   max-width: 100%;
@@ -873,37 +1122,52 @@
 
 .doto-chart-title,
 .doto-chart-value {
-  fill: var(--dd-text, #212529);
+  fill: var(--doto-text);
 }
 
 .doto-chart-label {
-  fill: var(--dd-text-muted, #495057);
+  fill: var(--doto-text-muted);
 }
 
 .doto-chart line {
-  stroke: var(--dd-border, #d0d7de);
+  stroke: var(--doto-border);
 }
 
 .doto-chart .doto-progress-track {
-  fill: var(--dd-surface-alt, #eef2f7);
+  fill: var(--doto-surface-alt);
 }
 
 /* ---- Dark mode safety for Apple Books / explicit dark schemes ---- */
+html[data-color-scheme="dark"] .doto-table thead th,
+html[data-color-scheme="dark"] .doto-archive-table thead th,
+html[data-color-scheme="dark"] .doto-calendar-weekday,
+html[data-theme="dark"] .doto-table thead th,
+html[data-theme="dark"] .doto-archive-table thead th,
+html[data-theme="dark"] .doto-calendar-weekday,
+html.dark .doto-table thead th,
+html.dark .doto-archive-table thead th,
+html.dark .doto-calendar-weekday,
+body.dark .doto-table thead th,
+body.dark .doto-archive-table thead th,
+body.dark .doto-calendar-weekday,
+body[data-theme="dark"] .doto-table thead th,
+body[data-theme="dark"] .doto-archive-table thead th,
+body[data-theme="dark"] .doto-calendar-weekday,
 body.doxtr-scheme-dark .doto-table thead th,
 body.doxtr-scheme-dark .doto-archive-table thead th,
 body.doxtr-scheme-dark .doto-calendar-weekday {
-  background-color: var(--dd-surface-alt, #241f2e);
-  color: var(--dd-text, #f3f1f8);
-  -webkit-text-fill-color: var(--dd-text, #f3f1f8);
+  background-color: var(--doto-surface-alt);
+  color: var(--doto-text);
+  -webkit-text-fill-color: var(--doto-text);
 }
 
 @media (prefers-color-scheme: dark) {
   body.doxtr-scheme-auto .doto-table thead th,
   body.doxtr-scheme-auto .doto-archive-table thead th,
   body.doxtr-scheme-auto .doto-calendar-weekday {
-    background-color: var(--dd-surface-alt, #241f2e);
-    color: var(--dd-text, #f3f1f8);
-    -webkit-text-fill-color: var(--dd-text, #f3f1f8);
+    background-color: var(--doto-surface-alt);
+    color: var(--doto-text);
+    -webkit-text-fill-color: var(--doto-text);
   }
 }
 
@@ -922,7 +1186,7 @@ body.doxtr-scheme-dark .doto-calendar-weekday {
 :root[__ibooks_internal_theme*="Black"] body.doxtr-scheme-auto .doto-table thead th,
 :root[__ibooks_internal_theme*="Black"] body.doxtr-scheme-auto .doto-archive-table thead th,
 :root[__ibooks_internal_theme*="Black"] body.doxtr-scheme-auto .doto-calendar-weekday {
-  background-color: var(--dd-surface-alt, #241f2e);
-  color: var(--dd-text, #f3f1f8);
-  -webkit-text-fill-color: var(--dd-text, #f3f1f8);
+  background-color: var(--doto-surface-alt);
+  color: var(--doto-text);
+  -webkit-text-fill-color: var(--doto-text);
 }

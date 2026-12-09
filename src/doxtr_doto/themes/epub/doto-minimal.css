@@ -1,34 +1,297 @@
 /* doto-minimal.css - Minimal epub theme for doto Sphinx extension */
-/* Lightweight styling for e-readers using --dd-* tokens */
+/* Lightweight styling for e-readers using --dd-* tokens & Apple Books dark-mode safety.
+ * Uses CSS3 selectors and static custom properties for broad EPUB3 reader compatibility,
+ * with Apple Books theme selectors kept in isolated rule blocks. */
 
+/* ---- CSS Custom Properties (light defaults, inherited from --dd-* when present) ---- */
+:root {
+  --doto-font-family: var(--dd-font-sans, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  --doto-font-mono: var(--dd-font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+
+  --doto-bg: var(--dd-bg, #ffffff);
+  --doto-surface: var(--dd-surface, #f8f9fa);
+  --doto-surface-alt: var(--dd-surface-alt, #eef2f7);
+  --doto-border: var(--dd-border, #dee2e6);
+  --doto-text: var(--dd-text, #212529);
+  --doto-text-muted: var(--dd-text-muted, #495057);
+  --doto-link: var(--dd-link, var(--dd-secondary, var(--dd-primary, #0a58ca)));
+  --doto-primary: var(--dd-primary, #183060);
+  --doto-accent-bg: var(--dd-tint-info, #eff6ff);
+
+  --doto-chip-bg: var(--dd-surface, #f1f5f9);
+  --doto-tag-bg: var(--dd-surface-alt, #eef2f7);
+  --doto-chip-text: var(--dd-text-muted, #334155);
+  --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #ffffff));
+  --doto-on-warning: var(--dd-on-warning, var(--dd-on-primary, var(--dd-bg, #ffffff)));
+  --doto-on-danger: var(--dd-on-danger, var(--dd-on-primary, var(--dd-bg, #ffffff)));
+
+  --doto-overdue-color: var(--dd-danger, #b91c1c);
+  --doto-overdue-bg: var(--dd-tint-danger, #fef2f2);
+  --doto-progress-track-default: var(--dd-border, #e2e8f0);
+  --doto-progress-fill-default: var(--dd-primary, #0a58ca);
+
+  --doto-priority-low: var(--dd-text-muted, #59636e);
+  --doto-priority-medium: var(--dd-primary, #0a58ca);
+  --doto-priority-high: var(--dd-warning, #b45309);
+  --doto-priority-critical: var(--dd-danger, #c82333);
+
+  --doto-status-open: var(--dd-success, #157347);
+  --doto-status-in-progress: var(--dd-info, #1d4ed8);
+  --doto-status-blocked: var(--dd-danger, #c82333);
+  --doto-status-done: var(--dd-text-muted, #59636e);
+}
+
+/* OS dark mode (falls back to WCAG AA dark palette if --dd-* is unset) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --doto-bg: var(--dd-bg, #111827);
+    --doto-surface: var(--dd-surface, #1e2533);
+    --doto-surface-alt: var(--dd-surface-alt, #263144);
+    --doto-border: var(--dd-border, #4a5568);
+    --doto-text: var(--dd-text, #f8f9fa);
+    --doto-text-muted: var(--dd-text-muted, #cbd5e1);
+    --doto-link: var(--dd-link, var(--dd-secondary, var(--dd-primary, #7dd3fc)));
+    --doto-primary: var(--dd-primary, #6ea8fe);
+    --doto-accent-bg: var(--dd-tint-info, #1e2d42);
+
+    --doto-chip-bg: var(--dd-surface, #1e2533);
+    --doto-tag-bg: var(--dd-surface-alt, #263144);
+    --doto-chip-text: var(--dd-text-muted, #cbd5e1);
+    --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #111318));
+    --doto-on-warning: var(--dd-on-warning, var(--dd-on-primary, var(--dd-bg, #111318)));
+    --doto-on-danger: var(--dd-on-danger, var(--dd-on-primary, var(--dd-bg, #111318)));
+
+    --doto-overdue-color: var(--dd-danger, #fca5a5);
+    --doto-overdue-bg: var(--dd-tint-danger, #3b1d24);
+    --doto-progress-track-default: var(--dd-border, #4a5568);
+    --doto-progress-fill-default: var(--dd-primary, #6ea8fe);
+
+    --doto-priority-low: var(--dd-text-muted, #adb5bd);
+    --doto-priority-medium: var(--dd-primary, #6ea8fe);
+    --doto-priority-high: var(--dd-warning, #ffb86c);
+    --doto-priority-critical: var(--dd-danger, #ff6b6b);
+
+    --doto-status-open: var(--dd-success, #6dd094);
+    --doto-status-in-progress: var(--dd-info, #6edff6);
+    --doto-status-blocked: var(--dd-danger, #ff6b6b);
+    --doto-status-done: var(--dd-text-muted, #adb5bd);
+  }
+}
+
+/* Explicit light reader toggles */
+html[data-color-scheme="light"],
+html[data-theme="light"],
+html.light,
+html.theme-light,
+body[data-theme="light"],
+body.light,
+body.theme-light,
+body.doxtr-scheme-light {
+  --doto-bg: var(--dd-bg, #ffffff);
+  --doto-surface: var(--dd-surface, #f8f9fa);
+  --doto-surface-alt: var(--dd-surface-alt, #eef2f7);
+  --doto-border: var(--dd-border, #dee2e6);
+  --doto-text: var(--dd-text, #212529);
+  --doto-text-muted: var(--dd-text-muted, #495057);
+  --doto-link: var(--dd-link, var(--dd-secondary, var(--dd-primary, #0a58ca)));
+  --doto-primary: var(--dd-primary, #183060);
+  --doto-accent-bg: var(--dd-tint-info, #eff6ff);
+
+  --doto-chip-bg: var(--dd-surface, #f1f5f9);
+  --doto-tag-bg: var(--dd-surface-alt, #eef2f7);
+  --doto-chip-text: var(--dd-text-muted, #334155);
+  --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #ffffff));
+  --doto-on-warning: var(--dd-on-warning, var(--dd-on-primary, var(--dd-bg, #ffffff)));
+  --doto-on-danger: var(--dd-on-danger, var(--dd-on-primary, var(--dd-bg, #ffffff)));
+
+  --doto-overdue-color: var(--dd-danger, #b91c1c);
+  --doto-overdue-bg: var(--dd-tint-danger, #fef2f2);
+  --doto-progress-track-default: var(--dd-border, #e2e8f0);
+  --doto-progress-fill-default: var(--dd-primary, #0a58ca);
+
+  --doto-priority-low: var(--dd-text-muted, #59636e);
+  --doto-priority-medium: var(--dd-primary, #0a58ca);
+  --doto-priority-high: var(--dd-warning, #b45309);
+  --doto-priority-critical: var(--dd-danger, #c82333);
+
+  --doto-status-open: var(--dd-success, #157347);
+  --doto-status-in-progress: var(--dd-info, #1d4ed8);
+  --doto-status-blocked: var(--dd-danger, #c82333);
+  --doto-status-done: var(--dd-text-muted, #59636e);
+}
+
+/* Explicit dark reader toggles */
+html[data-color-scheme="dark"],
+html[data-theme="dark"],
+html.dark,
+html.theme-dark,
+body[data-theme="dark"],
+body.dark,
+body.theme-dark,
+body.doxtr-scheme-dark {
+  --doto-bg: var(--dd-bg, #111827);
+  --doto-surface: var(--dd-surface, #1e2533);
+  --doto-surface-alt: var(--dd-surface-alt, #263144);
+  --doto-border: var(--dd-border, #4a5568);
+  --doto-text: var(--dd-text, #f8f9fa);
+  --doto-text-muted: var(--dd-text-muted, #cbd5e1);
+  --doto-link: var(--dd-link, var(--dd-secondary, var(--dd-primary, #7dd3fc)));
+  --doto-primary: var(--dd-primary, #6ea8fe);
+  --doto-accent-bg: var(--dd-tint-info, #1e2d42);
+
+  --doto-chip-bg: var(--dd-surface, #1e2533);
+  --doto-tag-bg: var(--dd-surface-alt, #263144);
+  --doto-chip-text: var(--dd-text-muted, #cbd5e1);
+  --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #111318));
+  --doto-on-warning: var(--dd-on-warning, var(--dd-on-primary, var(--dd-bg, #111318)));
+  --doto-on-danger: var(--dd-on-danger, var(--dd-on-primary, var(--dd-bg, #111318)));
+
+  --doto-overdue-color: var(--dd-danger, #fca5a5);
+  --doto-overdue-bg: var(--dd-tint-danger, #3b1d24);
+  --doto-progress-track-default: var(--dd-border, #4a5568);
+  --doto-progress-fill-default: var(--dd-primary, #6ea8fe);
+
+  --doto-priority-low: var(--dd-text-muted, #adb5bd);
+  --doto-priority-medium: var(--dd-primary, #6ea8fe);
+  --doto-priority-high: var(--dd-warning, #ffb86c);
+  --doto-priority-critical: var(--dd-danger, #ff6b6b);
+
+  --doto-status-open: var(--dd-success, #6dd094);
+  --doto-status-in-progress: var(--dd-info, #6edff6);
+  --doto-status-blocked: var(--dd-danger, #ff6b6b);
+  --doto-status-done: var(--dd-text-muted, #adb5bd);
+}
+
+/* Apple Books light themes (isolated selector block for EPUB parser compatibility) */
+:root[__ibooks_internal_theme*="White"],
+:root[__ibooks_internal_theme*="Sepia"] {
+  --doto-bg: var(--dd-bg, #ffffff);
+  --doto-surface: var(--dd-surface, #f8f9fa);
+  --doto-surface-alt: var(--dd-surface-alt, #eef2f7);
+  --doto-border: var(--dd-border, #dee2e6);
+  --doto-text: var(--dd-text, #212529);
+  --doto-text-muted: var(--dd-text-muted, #495057);
+  --doto-link: var(--dd-link, var(--dd-secondary, var(--dd-primary, #0a58ca)));
+  --doto-primary: var(--dd-primary, #183060);
+  --doto-accent-bg: var(--dd-tint-info, #eff6ff);
+
+  --doto-chip-bg: var(--dd-surface, #f1f5f9);
+  --doto-tag-bg: var(--dd-surface-alt, #eef2f7);
+  --doto-chip-text: var(--dd-text-muted, #334155);
+  --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #ffffff));
+  --doto-on-warning: var(--dd-on-warning, var(--dd-on-primary, var(--dd-bg, #ffffff)));
+  --doto-on-danger: var(--dd-on-danger, var(--dd-on-primary, var(--dd-bg, #ffffff)));
+
+  --doto-overdue-color: var(--dd-danger, #b91c1c);
+  --doto-overdue-bg: var(--dd-tint-danger, #fef2f2);
+  --doto-progress-track-default: var(--dd-border, #e2e8f0);
+  --doto-progress-fill-default: var(--dd-primary, #0a58ca);
+
+  --doto-priority-low: var(--dd-text-muted, #59636e);
+  --doto-priority-medium: var(--dd-primary, #0a58ca);
+  --doto-priority-high: var(--dd-warning, #b45309);
+  --doto-priority-critical: var(--dd-danger, #c82333);
+
+  --doto-status-open: var(--dd-success, #157347);
+  --doto-status-in-progress: var(--dd-info, #1d4ed8);
+  --doto-status-blocked: var(--dd-danger, #c82333);
+  --doto-status-done: var(--dd-text-muted, #59636e);
+}
+
+/* Apple Books dark themes (isolated selector block for EPUB parser compatibility) */
+:root[__ibooks_internal_theme*="Night"],
+:root[__ibooks_internal_theme*="Gray"],
+:root[__ibooks_internal_theme*="Quiet"],
+:root[__ibooks_internal_theme*="Dark"],
+:root[__ibooks_internal_theme*="Black"] {
+  --doto-bg: var(--dd-bg, #111827);
+  --doto-surface: var(--dd-surface, #1e2533);
+  --doto-surface-alt: var(--dd-surface-alt, #263144);
+  --doto-border: var(--dd-border, #4a5568);
+  --doto-text: var(--dd-text, #f8f9fa);
+  --doto-text-muted: var(--dd-text-muted, #cbd5e1);
+  --doto-link: var(--dd-link, var(--dd-secondary, var(--dd-primary, #7dd3fc)));
+  --doto-primary: var(--dd-primary, #6ea8fe);
+  --doto-accent-bg: var(--dd-tint-info, #1e2d42);
+
+  --doto-chip-bg: var(--dd-surface, #1e2533);
+  --doto-tag-bg: var(--dd-surface-alt, #263144);
+  --doto-chip-text: var(--dd-text-muted, #cbd5e1);
+  --doto-badge-fg: var(--dd-on-primary, var(--dd-bg, #111318));
+  --doto-on-warning: var(--dd-on-warning, var(--dd-on-primary, var(--dd-bg, #111318)));
+  --doto-on-danger: var(--dd-on-danger, var(--dd-on-primary, var(--dd-bg, #111318)));
+
+  --doto-overdue-color: var(--dd-danger, #fca5a5);
+  --doto-overdue-bg: var(--dd-tint-danger, #3b1d24);
+  --doto-progress-track-default: var(--dd-border, #4a5568);
+  --doto-progress-fill-default: var(--dd-primary, #6ea8fe);
+
+  --doto-priority-low: var(--dd-text-muted, #adb5bd);
+  --doto-priority-medium: var(--dd-primary, #6ea8fe);
+  --doto-priority-high: var(--dd-warning, #ffb86c);
+  --doto-priority-critical: var(--dd-danger, #ff6b6b);
+
+  --doto-status-open: var(--dd-success, #6dd094);
+  --doto-status-in-progress: var(--dd-info, #6edff6);
+  --doto-status-blocked: var(--dd-danger, #ff6b6b);
+  --doto-status-done: var(--dd-text-muted, #adb5bd);
+}
+
+/* ---- Minimal Task Styling ---- */
 .doto {
-  background-color: var(--dd-surface, #f8f9fa);
-  color: var(--dd-text, #212529);
-  border: 1px solid var(--dd-border, #dee2e6);
+  background-color: var(--doto-surface);
+  color: var(--doto-text);
+  border: 1px solid var(--doto-border);
   border-radius: 4px;
   margin: 1em 0;
   padding: 0.55em 0.7em;
   page-break-inside: avoid;
 }
 
+.doto.doto-svg {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.doto-card-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.doto-card-svg .doto-title {
+  font-size: 16px;
+}
+
 .doto-header {
   font-weight: bold;
   margin-bottom: 0.45em;
-  border-bottom: 1px solid var(--dd-border, #dee2e6);
+  border-bottom: 1px solid var(--doto-border);
   padding-bottom: 0.25em;
 }
 
 .doto-id {
-  font-family: var(--dd-font-mono, monospace);
+  font-family: var(--doto-font-mono);
 }
 
 .doto-meta {
   font-size: 0.88em;
-  color: var(--dd-text-muted, #495057);
+  color: var(--doto-text-muted);
 }
 
 .doto-body {
   margin-top: 0.45em;
+}
+
+.doto.doto-svg .doto-body {
+  margin-top: 0;
+  padding: 0.55em 0.7em;
+  border-top: 1px solid var(--doto-border);
+}
+
+.doto-body:empty {
+  display: none;
 }
 
 .doto-list {
@@ -42,7 +305,7 @@
 
 .doto-list-item {
   padding: 0.3em 0;
-  border-bottom: 1px solid var(--dd-border, #dee2e6);
+  border-bottom: 1px solid var(--doto-border);
 }
 
 .doto-table,
@@ -56,14 +319,14 @@
 .doto-archive-table th,
 .doto-archive-table td {
   padding: 0.4em 0.5em;
-  border: 1px solid var(--dd-border, #dee2e6);
+  border: 1px solid var(--doto-border);
 }
 
 .doto-table thead th,
 .doto-archive-table thead th {
-  background-color: var(--dd-surface-alt, #eef2f7);
-  color: var(--dd-primary, #183060);
-  -webkit-text-fill-color: var(--dd-primary, #183060);
+  background-color: var(--doto-surface-alt);
+  color: var(--doto-primary);
+  -webkit-text-fill-color: var(--doto-primary);
 }
 
 .doto-list-icon-svg {
@@ -89,11 +352,53 @@
 .doto-summary {
   margin: 1em 0;
   padding: 0.55em;
-  background-color: var(--dd-surface, #f8f9fa);
-  color: var(--dd-text, #212529);
-  border: 1px solid var(--dd-border, #dee2e6);
+  background-color: var(--doto-surface);
+  color: var(--doto-text);
+  border: 1px solid var(--doto-border);
 }
 
 .doto-ref {
-  font-family: var(--dd-font-mono, monospace);
+  font-family: var(--doto-font-mono);
+}
+
+/* ---- Dark mode safety for Apple Books / explicit dark schemes ---- */
+html[data-color-scheme="dark"] .doto-table thead th,
+html[data-color-scheme="dark"] .doto-archive-table thead th,
+html[data-theme="dark"] .doto-table thead th,
+html[data-theme="dark"] .doto-archive-table thead th,
+html.dark .doto-table thead th,
+html.dark .doto-archive-table thead th,
+body.dark .doto-table thead th,
+body.dark .doto-archive-table thead th,
+body[data-theme="dark"] .doto-table thead th,
+body[data-theme="dark"] .doto-archive-table thead th,
+body.doxtr-scheme-dark .doto-table thead th,
+body.doxtr-scheme-dark .doto-archive-table thead th {
+  background-color: var(--doto-surface-alt);
+  color: var(--doto-text);
+  -webkit-text-fill-color: var(--doto-text);
+}
+
+@media (prefers-color-scheme: dark) {
+  body.doxtr-scheme-auto .doto-table thead th,
+  body.doxtr-scheme-auto .doto-archive-table thead th {
+    background-color: var(--doto-surface-alt);
+    color: var(--doto-text);
+    -webkit-text-fill-color: var(--doto-text);
+  }
+}
+
+:root[__ibooks_internal_theme*="Night"] body.doxtr-scheme-auto .doto-table thead th,
+:root[__ibooks_internal_theme*="Night"] body.doxtr-scheme-auto .doto-archive-table thead th,
+:root[__ibooks_internal_theme*="Gray"] body.doxtr-scheme-auto .doto-table thead th,
+:root[__ibooks_internal_theme*="Gray"] body.doxtr-scheme-auto .doto-archive-table thead th,
+:root[__ibooks_internal_theme*="Quiet"] body.doxtr-scheme-auto .doto-table thead th,
+:root[__ibooks_internal_theme*="Quiet"] body.doxtr-scheme-auto .doto-archive-table thead th,
+:root[__ibooks_internal_theme*="Dark"] body.doxtr-scheme-auto .doto-table thead th,
+:root[__ibooks_internal_theme*="Dark"] body.doxtr-scheme-auto .doto-archive-table thead th,
+:root[__ibooks_internal_theme*="Black"] body.doxtr-scheme-auto .doto-table thead th,
+:root[__ibooks_internal_theme*="Black"] body.doxtr-scheme-auto .doto-archive-table thead th {
+  background-color: var(--doto-surface-alt);
+  color: var(--doto-text);
+  -webkit-text-fill-color: var(--doto-text);
 }

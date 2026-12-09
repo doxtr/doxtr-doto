@@ -199,15 +199,147 @@ class TestDoxtrPdfDarkAndBrandTheming:
         assert _contrast_ratio(doto_colors["doto@titlefg"], doto_colors["doto@titlebg"]) >= 4.5
 
 
+_VAR_DECL_RE = re.compile(r"(--doto-[a-z0-9-]+)\s*:\s*([^;]+);")
+_VAR_REF_RE = re.compile(r"var\((--doto-[a-z0-9-]+)")
+_CASE_INSENSITIVE_ATTR_RE = re.compile(r"\[\s*[^\]]+\s+i\s*\]")
+
+
+def _extract_css_block(css: str, marker: str) -> str:
+    """Return declaration block content inside the rule matching *marker*."""
+    idx = css.find(marker)
+    assert idx != -1, f"Missing CSS block matching {marker!r}"
+    brace_start = css.find("{", idx)
+    assert brace_start != -1
+    depth = 0
+    for pos in range(brace_start, len(css)):
+        ch = css[pos]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return css[brace_start + 1 : pos]
+    raise AssertionError(f"Unclosed CSS block for {marker!r}")
+
+
+def _extract_token_hexes(block: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for name, value in _VAR_DECL_RE.findall(block):
+        matches = _HEX_RE.findall(value)
+        if matches:
+            out[name] = matches[-1]
+    return out
+
+
+def _collect_svg_card_css_vars() -> set[str]:
+    from doxtr_doto.svg_cards import render_doto_card_svg
+
+    referenced: set[str] = set()
+    for priority in ("low", "medium", "high", "critical"):
+        for status in ("open", "in-progress", "blocked", "done"):
+            for overdue in (False, True):
+                svg = render_doto_card_svg(
+                    task_id="EPUB-SVG-1",
+                    title="Verify SVG card CSS variable coverage",
+                    priority=priority,
+                    status=status,
+                    assignee="alice",
+                    assignee_href="https://example.org/alice",
+                    due="2026-08-15",
+                    tags=["epub", "dark-mode"],
+                    progress=50,
+                    estimate="1h",
+                    raci={"responsible": ["alice"]},
+                    is_overdue=overdue,
+                    standalone=False,
+                    has_body=True,
+                )
+                referenced.update(_VAR_REF_RE.findall(svg))
+    return referenced
+
+
 class TestDotoEpubCssTokens:
-    """Ensure EPUB stylesheets consume --dd-* tokens without unsupported CSS functions."""
+    """Ensure EPUB stylesheets define SVG/component --doto-* tokens cleanly across light/dark."""
 
     @pytest.mark.parametrize("filename", ["doto.css", "doto-minimal.css"])
     def test_epub_css_tokens_and_ereader_safety(self, filename: str) -> None:
         css = (_THEME_EPUB_DIR / filename).read_text(encoding="utf-8")
-        for forbidden in ("light-dark(", "color-mix(", ":has(", "in oklch"):
+        for forbidden in ("light-dark(", "color-mix(", ":has(", ":where(", "in oklch"):
             assert forbidden not in css.lower()
+        assert not _CASE_INSENSITIVE_ATTR_RE.search(css)
         assert "--dd-surface" in css
         assert "--dd-text" in css
         assert "--dd-border" in css
         assert "--dd-text-muted" in css
+
+    @pytest.mark.parametrize("filename", ["doto.css", "doto-minimal.css"])
+    def test_epub_css_defines_all_svg_card_tokens_in_light_and_dark_blocks(
+        self, filename: str
+    ) -> None:
+        css = (_THEME_EPUB_DIR / filename).read_text(encoding="utf-8")
+        referenced = _collect_svg_card_css_vars()
+        # --doto-progress-track / -fill are optional override hooks with -default fallbacks
+        required_tokens = referenced - {"--doto-progress-track", "--doto-progress-fill"}
+        color_tokens = required_tokens - {"--doto-font-family", "--doto-font-mono"}
+
+        light_root = _extract_css_block(css, ":root {")
+        dark_media_outer = _extract_css_block(css, "@media (prefers-color-scheme: dark)")
+        dark_media = _extract_css_block(dark_media_outer, ":root {")
+        explicit_light = _extract_css_block(css, 'html[data-color-scheme="light"]')
+        explicit_dark = _extract_css_block(css, 'html[data-color-scheme="dark"]')
+        ibooks_light = _extract_css_block(css, ':root[__ibooks_internal_theme*="White"]')
+        ibooks_dark = _extract_css_block(css, ':root[__ibooks_internal_theme*="Night"]')
+
+        # Font variables live on :root and cascade everywhere
+        root_decls = dict(_VAR_DECL_RE.findall(light_root))
+        assert "--doto-font-family" in root_decls
+        assert "--doto-font-mono" in root_decls
+        assert "var(--dd-font-sans" in root_decls["--doto-font-family"]
+        assert "var(--dd-font-mono" in root_decls["--doto-font-mono"]
+
+        # Body-scoped overrides must exist so body.doxtr-scheme-dark / body.dark re-evaluate --dd-*
+        assert "body.doxtr-scheme-dark" in css
+        assert "body.doxtr-scheme-light" in css
+        assert "body.dark" in css
+
+        for block_name, block in (
+            ("light :root", light_root),
+            ("dark @media", dark_media),
+            ("explicit light", explicit_light),
+            ("explicit dark", explicit_dark),
+            ("Apple Books light", ibooks_light),
+            ("Apple Books dark", ibooks_dark),
+        ):
+            decls = dict(_VAR_DECL_RE.findall(block))
+            missing = sorted(color_tokens - decls.keys())
+            assert not missing, f"{filename} ({block_name}) missing SVG tokens: {missing}"
+            for tok in color_tokens:
+                assert "--dd-" in decls[tok], (
+                    f"{filename} ({block_name}) {tok} should map to --dd-*: {decls[tok]}"
+                )
+
+        # Standalone light and dark fallback hex palettes must differ and pass WCAG AA (>= 4.5:1)
+        light_hex = _extract_token_hexes(light_root)
+        dark_hex = _extract_token_hexes(dark_media)
+        assert light_hex["--doto-surface"] != dark_hex["--doto-surface"]
+        assert light_hex["--doto-surface-alt"] != dark_hex["--doto-surface-alt"]
+        assert light_hex["--doto-text"] != dark_hex["--doto-text"]
+
+        for mode, t in (("light", light_hex), ("dark", dark_hex)):
+            pairs = [
+                ("header/title (text on surface-alt)", t["--doto-text"], t["--doto-surface-alt"]),
+                ("body/card (text on surface)", t["--doto-text"], t["--doto-surface"]),
+                ("meta (muted on surface)", t["--doto-text-muted"], t["--doto-surface"]),
+                ("id chip (chip-text on chip-bg)", t["--doto-chip-text"], t["--doto-chip-bg"]),
+                ("tag chip (chip-text on tag-bg)", t["--doto-chip-text"], t["--doto-tag-bg"]),
+                ("overdue chip", t["--doto-overdue-color"], t["--doto-overdue-bg"]),
+                ("priority-low badge", t["--doto-badge-fg"], t["--doto-priority-low"]),
+                ("priority-medium badge", t["--doto-badge-fg"], t["--doto-priority-medium"]),
+                ("priority-high badge", t["--doto-on-warning"], t["--doto-priority-high"]),
+                ("priority-critical badge", t["--doto-on-danger"], t["--doto-priority-critical"]),
+            ]
+            for label, fg, bg in pairs:
+                ratio = _contrast_ratio(fg, bg)
+                assert ratio >= 4.5, (
+                    f"{filename} standalone {mode} {label}: {fg} on {bg} = {ratio:.2f} < 4.5"
+                )

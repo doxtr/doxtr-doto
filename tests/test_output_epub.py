@@ -322,3 +322,105 @@ doto_epub_theme = '{theme_opt}'
         assert ".doto-calendar-day-tasks" in doto_css
         assert "display: block;" in doto_css
         assert "-webkit-text-fill-color:" in doto_css
+
+    @pytest.mark.parametrize(
+        ("brand_name", "required_module", "conf_extra"),
+        [
+            (
+                "core",
+                "doxtr_epub_layout_core",
+                'extensions = ["doxtr_epub_layout_core", "doxtr_doto"]\n',
+            ),
+            (
+                "aubergine",
+                "doxtr_theme_aubergine",
+                'extensions = ["doxtr_theme_aubergine", "doxtr_doto"]\n',
+            ),
+            (
+                "solarized",
+                "doxtr_theme_solarized",
+                'extensions = ["doxtr_theme_solarized", "doxtr_doto"]\n',
+            ),
+            (
+                "grid",
+                "doxtr_theme_grid",
+                'extensions = ["doxtr_theme_grid", "doxtr_doto"]\n',
+            ),
+        ],
+    )
+    def test_epub_doxtr_themes_define_dark_mode_svg_card_tokens(
+        self,
+        tmp_path: Path,
+        brand_name: str,
+        required_module: str,
+        conf_extra: str,
+    ) -> None:
+        import zipfile
+
+        from sphinx.application import Sphinx
+
+        pytest.importorskip("doxtr_epub_layout_core")
+        pytest.importorskip(required_module)
+
+        src = tmp_path / f"src_{brand_name}"
+        out = tmp_path / f"out_{brand_name}"
+        src.mkdir()
+        (src / "conf.py").write_text(
+            "\n".join(
+                [
+                    f'project = "Epub {brand_name}"',
+                    conf_extra.strip(),
+                    f'epub_basename = "book_{brand_name}"',
+                    'doxtr_color_scheme = "auto"',
+                    "doto_sync_on_build = False",
+                    "doto_auto_create_json = False",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        (src / "index.rst").write_text(
+            "\n".join(
+                [
+                    "EPUB Dark Mode Test",
+                    "===================",
+                    "",
+                    ".. doto:: Adaptive SVG card in dark mode",
+                    "   :id: DARK-1",
+                    "   :priority: high",
+                    "   :status: in-progress",
+                    "   :assignee: alice",
+                    "   :due: 2026-09-01",
+                    "   :tags: epub, dark",
+                    "   :progress: 75",
+                    "",
+                    "   Body content under SVG card.",
+                    "",
+                ]
+            ),
+            encoding="utf-8",
+        )
+        Sphinx(
+            str(src),
+            str(src),
+            str(out),
+            str(tmp_path / f"dt_{brand_name}"),
+            buildername="epub",
+            freshenv=True,
+        ).build()
+
+        with zipfile.ZipFile(out / f"book_{brand_name}.epub") as zf:
+            idx_xhtml = zf.read("index.xhtml").decode("utf-8")
+            doto_css = zf.read("_static/doto.css").decode("utf-8")
+            assert "doxtr-epub-tokens.css" in idx_xhtml
+            assert "doto.css" in idx_xhtml
+            assert idx_xhtml.index("doxtr-epub-tokens.css") < idx_xhtml.index("doto.css")
+            assert 'class="doto-card-svg"' in idx_xhtml
+            assert "doxtr-scheme-auto" in idx_xhtml
+            assert "--doto-surface: var(--dd-surface" in doto_css
+            assert "--doto-surface-alt: var(--dd-surface-alt" in doto_css
+            assert "--doto-text: var(--dd-text" in doto_css
+            assert "--doto-badge-fg: var(--dd-on-primary" in doto_css
+            assert "@media (prefers-color-scheme: dark)" in doto_css
+            assert "body.doxtr-scheme-dark" in doto_css
+            assert ':root[__ibooks_internal_theme*="Night"]' in doto_css

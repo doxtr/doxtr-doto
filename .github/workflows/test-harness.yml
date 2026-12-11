@@ -8,7 +8,7 @@ on:
 
 jobs:
   test-matrix:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted-amd64' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -50,7 +50,7 @@ jobs:
         # tests are exercised across the version matrix and the --cov-fail-under=80 gate
         # keeps its margin (integration/doxtr.py otherwise runs with lower coverage and
         # test_integration_doxtr.py's core-dependent cases skip entirely).
-        run: pip install sphinxcontrib-confluencebuilder "doxtr-pdf-layout-core>=0.1.0"
+        run: pip install sphinxcontrib-confluencebuilder "doxtr-theme-core>=0.9.0" "doxtr-html-layout-core>=0.4.0" "doxtr-pdf-layout-core>=0.1.0"
 
       - name: Check for circular imports
         run: python scripts/check_imports.py

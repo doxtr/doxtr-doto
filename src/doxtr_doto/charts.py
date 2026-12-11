@@ -60,7 +60,40 @@ CHART_MUTED_TEXT_COLOR = "var(--dd-text-muted, #475569)"
 CHART_FONT_FAMILY = "var(--dd-font-sans, sans-serif)"
 
 
-def _color_for(label: str, index: int, color_map: dict[str, str] | None) -> str:
+def _adapt_hex(color: str, theme_ctx: Any = None, *, min_contrast: float = 3.0) -> str:
+    """Adapt *color* for *theme_ctx* when theme-core WCAG helpers are available."""
+    if theme_ctx is None or not color or str(color).startswith("var("):
+        return color
+    try:
+        from doxtr_theme_core import adapt_series_colors
+
+        adapted = adapt_series_colors([str(color)], theme_ctx, min_contrast=min_contrast)
+        if adapted:
+            return str(adapted[0])
+    except Exception:
+        pass
+    return color
+
+
+def _theme_palette_colors(theme_ctx: Any = None) -> list[str]:
+    """Return rotated series palette adapted to *theme_ctx* when provided."""
+    if theme_ctx is None:
+        return DEFAULT_COLORS
+    try:
+        from doxtr_theme_core import adapt_series_colors
+
+        return [str(c) for c in adapt_series_colors(DEFAULT_COLORS, theme_ctx, min_contrast=3.0)]
+    except Exception:
+        return DEFAULT_COLORS
+
+
+def _color_for(
+    label: str,
+    index: int,
+    color_map: dict[str, str] | None,
+    *,
+    theme_ctx: Any = None,
+) -> str:
     """Resolve a color for a chart category label.
 
     Prefers the semantic ``color_map`` (status/priority palette from
@@ -69,8 +102,9 @@ def _color_for(label: str, index: int, color_map: dict[str, str] | None) -> str:
     if color_map:
         color = color_map.get(str(label).lower())
         if color:
-            return color
-    return DEFAULT_COLORS[index % len(DEFAULT_COLORS)]
+            return _adapt_hex(color, theme_ctx)
+    palette = _theme_palette_colors(theme_ctx)
+    return palette[index % len(palette)]
 
 
 def _get_task_attr(task: Any, attr: str, default: Any = None) -> Any:
@@ -106,6 +140,7 @@ def generate_bar_chart(
     width: int = 400,
     height: int = 250,
     color_map: dict[str, str] | None = None,
+    theme_ctx: Any = None,
 ) -> str:
     """Generate an SVG bar chart from data.
 
@@ -168,7 +203,7 @@ def generate_bar_chart(
         y = margin_top + chart_height - bar_height
 
         # Get color
-        color = _color_for(label, i, color_map)
+        color = _color_for(label, i, color_map, theme_ctx=theme_ctx)
 
         # Bar
         svg_parts.append(
@@ -212,7 +247,11 @@ def generate_bar_chart(
     return "\n".join(svg_parts)
 
 
-def generate_status_chart(tasks: list[DotoTask], title: str = "Tasks by Status") -> str:
+def generate_status_chart(
+    tasks: list[DotoTask],
+    title: str = "Tasks by Status",
+    theme_ctx: Any = None,
+) -> str:
     """Generate a bar chart showing task distribution by status.
 
     Args:
@@ -242,10 +281,14 @@ def generate_status_chart(tasks: list[DotoTask], title: str = "Tasks by Status")
         if status not in ordered_data:
             ordered_data[status] = count
 
-    return generate_bar_chart(ordered_data, title, color_map=STATUS_COLORS)
+    return generate_bar_chart(ordered_data, title, color_map=STATUS_COLORS, theme_ctx=theme_ctx)
 
 
-def generate_priority_chart(tasks: list[DotoTask], title: str = "Tasks by Priority") -> str:
+def generate_priority_chart(
+    tasks: list[DotoTask],
+    title: str = "Tasks by Priority",
+    theme_ctx: Any = None,
+) -> str:
     """Generate a bar chart showing task distribution by priority.
 
     Args:
@@ -275,10 +318,14 @@ def generate_priority_chart(tasks: list[DotoTask], title: str = "Tasks by Priori
         if priority not in ordered_data:
             ordered_data[priority] = count
 
-    return generate_bar_chart(ordered_data, title, color_map=PRIORITY_COLORS)
+    return generate_bar_chart(ordered_data, title, color_map=PRIORITY_COLORS, theme_ctx=theme_ctx)
 
 
-def generate_assignee_chart(tasks: list[DotoTask], title: str = "Tasks by Assignee") -> str:
+def generate_assignee_chart(
+    tasks: list[DotoTask],
+    title: str = "Tasks by Assignee",
+    theme_ctx: Any = None,
+) -> str:
     """Generate a bar chart showing task distribution by assignee.
 
     Args:
@@ -300,10 +347,14 @@ def generate_assignee_chart(tasks: list[DotoTask], title: str = "Tasks by Assign
     # Sort by count descending
     sorted_data = dict(sorted(assignee_counts.items(), key=lambda x: -x[1]))
 
-    return generate_bar_chart(sorted_data, title)
+    return generate_bar_chart(sorted_data, title, theme_ctx=theme_ctx)
 
 
-def generate_tags_chart(tasks: list[DotoTask], title: str = "Tasks by Tag") -> str:
+def generate_tags_chart(
+    tasks: list[DotoTask],
+    title: str = "Tasks by Tag",
+    theme_ctx: Any = None,
+) -> str:
     """Generate a bar chart showing task distribution by tags.
 
     Args:
@@ -329,7 +380,7 @@ def generate_tags_chart(tasks: list[DotoTask], title: str = "Tasks by Tag") -> s
     # Sort by count descending
     sorted_data = dict(sorted(tag_counts.items(), key=lambda x: -x[1]))
 
-    return generate_bar_chart(sorted_data, title)
+    return generate_bar_chart(sorted_data, title, theme_ctx=theme_ctx)
 
 
 def generate_pie_chart(
@@ -338,6 +389,7 @@ def generate_pie_chart(
     width: int = 300,
     height: int = 300,
     color_map: dict[str, str] | None = None,
+    theme_ctx: Any = None,
 ) -> str:
     """Generate an SVG pie chart from data.
 
@@ -403,7 +455,7 @@ def generate_pie_chart(
         x2 = cx + r * math.cos(end_angle)
         y2 = cy + r * math.sin(end_angle)
 
-        color = _color_for(label, i, color_map)
+        color = _color_for(label, i, color_map, theme_ctx=theme_ctx)
 
         # Handle full circle case (single item = 100%)
         if fraction >= 0.9999:
@@ -509,6 +561,7 @@ def generate_burndown_chart(
     title: str = "Burndown",
     width: int = 500,
     height: int = 280,
+    theme_ctx: Any = None,
 ) -> str:
     """Generate an SVG burndown chart.
 
@@ -574,8 +627,9 @@ def generate_burndown_chart(
     # Line path
     points = [px(i, c) for i, c in enumerate(day_counts)]
     d = "M " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in points)
+    accent_stroke = _adapt_hex(CHART_ACCENT_COLOR, theme_ctx)
     svg_parts.append(
-        f'<path d="{d}" fill="none" stroke="{CHART_ACCENT_COLOR}" stroke-width="2" class="doto-burndown-line"/>'
+        f'<path d="{d}" fill="none" stroke="{accent_stroke}" stroke-width="2" class="doto-burndown-line"/>'
     )
 
     # X-axis labels (start, mid, end)
@@ -644,6 +698,7 @@ def generate_progress_chart(
     title: str = "Completion",
     width: int = 320,
     height: int = 180,
+    theme_ctx: Any = None,
 ) -> str:
     """Generate an SVG horizontal progress bar of overall completion.
 
@@ -693,9 +748,10 @@ def generate_progress_chart(
         f'rx="6" fill="{CHART_PROGRESS_TRACK_COLOR}" class="doto-progress-track" />'
     )
     # Fill
+    fill_color = _adapt_hex(CHART_PROGRESS_FILL_COLOR, theme_ctx)
     svg_parts.append(
         f'<rect x="{bar_x}" y="{bar_y}" width="{fill_w:.1f}" height="{bar_h}" '
-        f'rx="6" fill="{CHART_PROGRESS_FILL_COLOR}" class="doto-progress-fill" />'
+        f'rx="6" fill="{fill_color}" class="doto-progress-fill" />'
     )
     # Percentage label
     svg_parts.append(
@@ -708,25 +764,33 @@ def generate_progress_chart(
     return "\n".join(svg_parts)
 
 
-def _svg_chart_bar(tasks: list[DotoTask], group_by: list[str]) -> list[str]:
+def _svg_chart_bar(
+    tasks: list[DotoTask],
+    group_by: list[str],
+    theme_ctx: Any = None,
+) -> list[str]:
     """Render bar charts (one per group-by field) as SVG snippets."""
     charts: list[str] = []
     for field in group_by:
         field_lower = field.lower()
         if field_lower == "status":
-            charts.append(generate_status_chart(tasks))
+            charts.append(generate_status_chart(tasks, theme_ctx=theme_ctx))
         elif field_lower == "priority":
-            charts.append(generate_priority_chart(tasks))
+            charts.append(generate_priority_chart(tasks, theme_ctx=theme_ctx))
         elif field_lower == "assignee":
-            charts.append(generate_assignee_chart(tasks))
+            charts.append(generate_assignee_chart(tasks, theme_ctx=theme_ctx))
         elif field_lower == "tags":
-            charts.append(generate_tags_chart(tasks))
+            charts.append(generate_tags_chart(tasks, theme_ctx=theme_ctx))
     if not charts:
-        charts.append(generate_status_chart(tasks))
+        charts.append(generate_status_chart(tasks, theme_ctx=theme_ctx))
     return charts
 
 
-def _svg_chart_pie(tasks: list[DotoTask], group_by: list[str]) -> list[str]:
+def _svg_chart_pie(
+    tasks: list[DotoTask],
+    group_by: list[str],
+    theme_ctx: Any = None,
+) -> list[str]:
     """Render pie charts (one per group-by field) as SVG snippets."""
     charts: list[str] = []
     titles = {
@@ -741,6 +805,7 @@ def _svg_chart_pie(tasks: list[DotoTask], group_by: list[str]) -> list[str]:
                 generate_pie_chart(
                     _chart_data_for_field(tasks, "tags"),
                     title="Tasks by Tag",
+                    theme_ctx=theme_ctx,
                 )
             )
         elif field_lower in titles:
@@ -750,6 +815,7 @@ def _svg_chart_pie(tasks: list[DotoTask], group_by: list[str]) -> list[str]:
                     _chart_data_for_field(tasks, field_lower),
                     title=title,
                     color_map=cmap,
+                    theme_ctx=theme_ctx,
                 )
             )
     if not charts:
@@ -758,22 +824,31 @@ def _svg_chart_pie(tasks: list[DotoTask], group_by: list[str]) -> list[str]:
                 _chart_data_for_field(tasks, "status"),
                 title="Tasks by Status",
                 color_map=STATUS_COLORS,
+                theme_ctx=theme_ctx,
             )
         )
     return charts
 
 
-def _svg_chart_burndown(tasks: list[DotoTask], group_by: list[str]) -> list[str]:
+def _svg_chart_burndown(
+    tasks: list[DotoTask],
+    group_by: list[str],
+    theme_ctx: Any = None,
+) -> list[str]:
     """Render a burndown chart, falling back to a status bar chart on no dates."""
-    chart = generate_burndown_chart(tasks)
+    chart = generate_burndown_chart(tasks, theme_ctx=theme_ctx)
     if chart:
         return [chart]
-    return [generate_status_chart(tasks)]
+    return [generate_status_chart(tasks, theme_ctx=theme_ctx)]
 
 
-def _svg_chart_progress(tasks: list[DotoTask], group_by: list[str]) -> list[str]:
+def _svg_chart_progress(
+    tasks: list[DotoTask],
+    group_by: list[str],
+    theme_ctx: Any = None,
+) -> list[str]:
     """Render an overall completion/progress chart."""
-    return [generate_progress_chart(tasks)]
+    return [generate_progress_chart(tasks, theme_ctx=theme_ctx)]
 
 
 # Registry mapping a chart type to its SVG renderer. Adding a new SVG chart type
@@ -792,26 +867,20 @@ def generate_summary_charts(
     tasks: list[DotoTask],
     group_by: list[str],
     chart_type: str = "bar",
+    theme_ctx: Any = None,
 ) -> str:
     """Generate SVG charts based on group_by configuration and chart type.
 
     This is the built-in, dependency-free ``svg`` engine.
-
-    Args:
-        tasks: List of DotoTask objects or dicts.
-        group_by: List of fields to group by (status, priority, assignee, tags).
-        chart_type: Type of chart to generate. One of ``bar``, ``pie``,
-            ``stacked-bar``, ``progress``, or ``burndown``. Unknown/unsupported
-            types degrade to a bar chart.
-
-    Returns:
-        Combined SVG charts as an HTML string.
     """
     if not tasks:
         return ""
 
     renderer = SVG_CHART_RENDERERS.get(chart_type, _svg_chart_bar)
-    charts = renderer(tasks, group_by)
+    if theme_ctx is not None:
+        charts = renderer(tasks, group_by, theme_ctx=theme_ctx)
+    else:
+        charts = renderer(tasks, group_by)
     return '<div class="doto-charts">' + "\n".join(charts) + "</div>"
 
 
@@ -888,11 +957,17 @@ def _color_map_for_field(field: str) -> dict[str, str] | None:
     return None
 
 
-def _plotly_progress(go: Any, tasks: list[DotoTask], group_by: list[str]) -> Any:
+def _plotly_progress(
+    go: Any,
+    tasks: list[DotoTask],
+    group_by: list[str],
+    theme_ctx: Any = None,
+) -> Any:
     """Build a plotly completion gauge figure."""
     total = len(tasks)
     done = sum(1 for t in tasks if (_get_task_attr(t, "status") or "").lower() == "done")
     pct = round(done / total * 100) if total else 0
+    fill_color = _adapt_hex(CHART_PROGRESS_FILL_COLOR, theme_ctx)
     fig = go.Figure(
         go.Indicator(
             mode="gauge+number",
@@ -901,7 +976,7 @@ def _plotly_progress(go: Any, tasks: list[DotoTask], group_by: list[str]) -> Any
             title={"text": f"Completion ({done}/{total})"},
             gauge={
                 "axis": {"range": [0, 100]},
-                "bar": {"color": CHART_PROGRESS_FILL_COLOR},
+                "bar": {"color": fill_color},
             },
         )
     )
@@ -909,18 +984,24 @@ def _plotly_progress(go: Any, tasks: list[DotoTask], group_by: list[str]) -> Any
     return fig
 
 
-def _plotly_burndown(go: Any, tasks: list[DotoTask], group_by: list[str]) -> Any:
+def _plotly_burndown(
+    go: Any,
+    tasks: list[DotoTask],
+    group_by: list[str],
+    theme_ctx: Any = None,
+) -> Any:
     """Build a plotly burndown line figure, or None with no dated tasks."""
     series = _burndown_series(tasks)
     if series is None:
         return None
     dates, counts = series
+    line_color = _adapt_hex(CHART_ACCENT_COLOR, theme_ctx)
     fig = go.Figure(
         go.Scatter(
             x=dates,
             y=counts,
             mode="lines",
-            line={"color": CHART_ACCENT_COLOR, "width": 2},
+            line={"color": line_color, "width": 2},
             name="Remaining",
         )
     )
@@ -935,18 +1016,23 @@ def _plotly_burndown(go: Any, tasks: list[DotoTask], group_by: list[str]) -> Any
     return fig
 
 
-def _plotly_stacked_bar(go: Any, tasks: list[DotoTask], group_by: list[str]) -> Any:
+def _plotly_stacked_bar(
+    go: Any,
+    tasks: list[DotoTask],
+    group_by: list[str],
+    theme_ctx: Any = None,
+) -> Any:
     """Build a plotly stacked-bar composition figure."""
     primary_field = group_by[0] if group_by else "status"
     data = _chart_data_for_field(tasks, primary_field)
-    color_map = _color_map_for_field(primary_field) or {}
+    color_map = _color_map_for_field(primary_field)
     fig = go.Figure()
-    for label, value in data.items():
+    for i, (label, value) in enumerate(data.items()):
         fig.add_bar(
             x=["Tasks"],
             y=[value],
             name=str(label),
-            marker_color=color_map.get(str(label).lower()),
+            marker_color=_color_for(str(label), i, color_map, theme_ctx=theme_ctx),
         )
     fig.update_layout(
         barmode="stack",
@@ -958,14 +1044,19 @@ def _plotly_stacked_bar(go: Any, tasks: list[DotoTask], group_by: list[str]) -> 
     return fig
 
 
-def _plotly_pie(go: Any, tasks: list[DotoTask], group_by: list[str]) -> Any:
+def _plotly_pie(
+    go: Any,
+    tasks: list[DotoTask],
+    group_by: list[str],
+    theme_ctx: Any = None,
+) -> Any:
     """Build a plotly pie figure."""
     primary_field = group_by[0] if group_by else "status"
     data = _chart_data_for_field(tasks, primary_field)
-    color_map = _color_map_for_field(primary_field) or {}
+    color_map = _color_map_for_field(primary_field)
     labels = [str(k) for k in data.keys()]
     values = list(data.values())
-    colors = [color_map.get(lbl.lower()) for lbl in labels]
+    colors = [_color_for(lbl, i, color_map, theme_ctx=theme_ctx) for i, lbl in enumerate(labels)]
     fig = go.Figure(
         go.Pie(
             labels=labels,
@@ -982,14 +1073,19 @@ def _plotly_pie(go: Any, tasks: list[DotoTask], group_by: list[str]) -> Any:
     return fig
 
 
-def _plotly_bar(go: Any, tasks: list[DotoTask], group_by: list[str]) -> Any:
+def _plotly_bar(
+    go: Any,
+    tasks: list[DotoTask],
+    group_by: list[str],
+    theme_ctx: Any = None,
+) -> Any:
     """Build a plotly bar figure (the default)."""
     primary_field = group_by[0] if group_by else "status"
     data = _chart_data_for_field(tasks, primary_field)
-    color_map = _color_map_for_field(primary_field) or {}
+    color_map = _color_map_for_field(primary_field)
     labels = [str(k) for k in data.keys()]
     values = list(data.values())
-    colors = [color_map.get(lbl.lower()) for lbl in labels]
+    colors = [_color_for(lbl, i, color_map, theme_ctx=theme_ctx) for i, lbl in enumerate(labels)]
     fig = go.Figure(
         go.Bar(
             x=labels,
@@ -1021,28 +1117,44 @@ def _plotly_figure(
     tasks: list[DotoTask],
     group_by: list[str],
     chart_type: str,
+    theme_ctx: Any = None,
 ) -> Any:
-    """Build a plotly Figure for the given tasks / grouping / chart type.
-
-    Returns a ``plotly.graph_objects.Figure`` or ``None`` when a figure cannot
-    be produced (e.g. burndown with no dated tasks). Assumes plotly is
-    importable; callers must check :func:`plotly_available` first.
-
-    Dispatch is table-driven via :data:`PLOTLY_CHART_BUILDERS`; unknown types
-    fall back to the bar builder.
-
-    Args:
-        tasks: List of DotoTask objects or dicts.
-        group_by: Fields to group by. The first field drives single-series
-            charts (pie/bar); ``stacked-bar`` uses the first field as the
-            stack category.
-        chart_type: One of ``pie``, ``bar``, ``stacked-bar``, ``progress``,
-            ``burndown``.
-    """
+    """Build a plotly Figure for the given tasks / grouping / chart type."""
     import plotly.graph_objects as go
 
     builder = PLOTLY_CHART_BUILDERS.get(chart_type, _plotly_bar)
-    return builder(go, tasks, group_by)
+    fig = (
+        builder(go, tasks, group_by, theme_ctx=theme_ctx)
+        if theme_ctx is not None
+        else builder(go, tasks, group_by)
+    )
+    if fig is None:
+        return None
+
+    transparent = bool(getattr(theme_ctx, "transparent", True)) if theme_ctx is not None else True
+    bg_val = "rgba(0,0,0,0)" if transparent else getattr(theme_ctx, "reference_bg", "white")
+    layout_updates: dict[str, Any] = {
+        "paper_bgcolor": bg_val,
+        "plot_bgcolor": bg_val,
+    }
+    if theme_ctx is not None:
+        layout_updates["font"] = {"color": theme_ctx.text}
+        layout_updates["title_font_color"] = theme_ctx.text
+        layout_updates["legend"] = {"font": {"color": theme_ctx.text}}
+        fig.update_xaxes(
+            color=theme_ctx.text,
+            gridcolor=theme_ctx.grid,
+            linecolor=theme_ctx.border,
+            tickfont={"color": theme_ctx.text},
+        )
+        fig.update_yaxes(
+            color=theme_ctx.text,
+            gridcolor=theme_ctx.grid,
+            linecolor=theme_ctx.border,
+            tickfont={"color": theme_ctx.text},
+        )
+    fig.update_layout(**layout_updates)
+    return fig
 
 
 def _burndown_series(tasks: list[DotoTask]) -> tuple[list[str], list[int]] | None:
@@ -1063,28 +1175,26 @@ def _burndown_series(tasks: list[DotoTask]) -> tuple[list[str], list[int]] | Non
     return dates, day_counts
 
 
-def _chart_filename(tasks: list[DotoTask], group_by: list[str], chart_type: str, ext: str) -> str:
-    """Build a stable, unique filename for a rendered plotly chart image.
-
-    The name is derived from the chart configuration and task composition so
-    identical charts reuse the same file and the build output stays
-    deterministic (aiding cleanup and caching).
-
-    Args:
-        tasks: Tasks the chart is built from.
-        group_by: Group-by fields.
-        chart_type: Chart type.
-        ext: File extension without the dot (e.g. ``png``, ``svg``).
-
-    Returns:
-        A filename like ``doto-chart-<hash>.png``.
-    """
+def _chart_filename(
+    tasks: list[DotoTask],
+    group_by: list[str],
+    chart_type: str,
+    ext: str,
+    theme_ctx: Any = None,
+) -> str:
+    """Build a stable, unique filename for a rendered plotly chart image."""
     signature_parts = [chart_type, ",".join(group_by)]
     for task in tasks:
         signature_parts.append(
             f"{_get_task_attr(task, 'id', '')}:"
             f"{_get_task_attr(task, 'status', '')}:"
             f"{_get_task_attr(task, 'priority', '')}"
+        )
+    if theme_ctx is not None:
+        signature_parts.append(
+            f"theme={getattr(theme_ctx, 'mode', '')}:"
+            f"t={getattr(theme_ctx, 'transparent', True)}:"
+            f"bg={getattr(theme_ctx, 'reference_bg', '')}"
         )
     signature = "|".join(signature_parts)
     digest = hashlib.sha1(signature.encode("utf-8")).hexdigest()[:12]
@@ -1097,43 +1207,30 @@ def render_plotly_chart_image(
     chart_type: str,
     output_dir: str,
     image_format: str = "png",
+    theme_ctx: Any = None,
 ) -> str | None:
-    """Render a plotly chart to a static image file in ``output_dir``.
-
-    Requires both plotly and kaleido. Returns the written filename (relative to
-    ``output_dir``) on success, or ``None`` when plotly/kaleido are unavailable,
-    the chart could not be produced, or the export failed. Callers fall back to
-    the SVG engine when ``None`` is returned so the build never crashes.
-
-    Args:
-        tasks: List of DotoTask objects or dicts.
-        group_by: Group-by fields.
-        chart_type: Chart type.
-        output_dir: Directory the image is written into (created if missing).
-        image_format: ``png`` (default) or ``svg``.
-
-    Returns:
-        Basename of the written image, or ``None`` on any failure/unavailability.
-    """
+    """Render a plotly chart to a static image file in ``output_dir``."""
     import os
 
     if not kaleido_available():
         return None
     try:
-        fig = _plotly_figure(tasks, group_by, chart_type)
+        fig = (
+            _plotly_figure(tasks, group_by, chart_type, theme_ctx=theme_ctx)
+            if theme_ctx is not None
+            else _plotly_figure(tasks, group_by, chart_type)
+        )
     except Exception:
         return None
     if fig is None:
         return None
 
     os.makedirs(output_dir, exist_ok=True)
-    filename = _chart_filename(tasks, group_by, chart_type, image_format)
+    filename = _chart_filename(tasks, group_by, chart_type, image_format, theme_ctx=theme_ctx)
     path = os.path.join(output_dir, filename)
     try:
         fig.write_image(path, format=image_format)
     except Exception:
-        # kaleido may still fail at runtime (e.g. missing chrome shim); never
-        # let that break the build — the caller falls back to SVG.
         return None
     return filename
 
@@ -1144,26 +1241,11 @@ def generate_summary_charts_plotly_html(
     chart_type: str,
     output_dir: str,
     static_prefix: str = "_static",
+    theme_ctx: Any = None,
 ) -> str | None:
-    """Produce an HTML ``<img>`` snippet referencing a static plotly chart.
-
-    Writes a PNG into ``output_dir`` (typically ``<outdir>/_static``) and
-    returns an ``<img>`` tag pointing at ``<static_prefix>/<filename>``. Returns
-    ``None`` when the plotly image could not be produced so the HTML visitor
-    falls back to the inline SVG engine.
-
-    Args:
-        tasks: List of DotoTask objects or dicts.
-        group_by: Group-by fields.
-        chart_type: Chart type.
-        output_dir: Directory to write the PNG into.
-        static_prefix: URL/path prefix used in the ``src`` attribute.
-
-    Returns:
-        HTML string, or ``None`` on failure/unavailability.
-    """
+    """Produce an HTML ``<img>`` snippet referencing a static plotly chart."""
     filename = render_plotly_chart_image(
-        tasks, group_by, chart_type, output_dir, image_format="png"
+        tasks, group_by, chart_type, output_dir, image_format="png", theme_ctx=theme_ctx
     )
     if filename is None:
         return None

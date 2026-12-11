@@ -879,3 +879,84 @@ class TestBurndownDedup:
         assert result is not None
         # SVG path also survives
         generate_burndown_chart(tasks)
+
+
+class TestDotoImageThemeIntegration:
+    """Test transparent canvas, WCAG colors, dual mode, and filename differentiation."""
+
+    def test_plotly_transparent_and_wcag_dark_light_contexts(self):
+        from doxtr_theme_core import derive_image_theme_context
+
+        from doxtr_doto.charts import _chart_filename, _plotly_figure, plotly_available
+
+        light_ctx = derive_image_theme_context("light", "#FAF7F0", wcag_level=4.5)
+        dark_ctx = derive_image_theme_context("dark", "#101820", wcag_level=4.5)
+
+        tasks = [
+            {"id": "D-1", "status": "open", "priority": "high"},
+            {"id": "D-2", "status": "done", "priority": "low"},
+        ]
+        # Mode differentiation in filenames when theme_ctx is passed
+        assert _chart_filename(
+            tasks, ["status"], "pie", "png", theme_ctx=light_ctx
+        ) != _chart_filename(tasks, ["status"], "pie", "png", theme_ctx=dark_ctx)
+        # Backwards compatible when theme_ctx is omitted
+        assert _chart_filename(tasks, ["status"], "pie", "png") == _chart_filename(
+            tasks, ["status"], "pie", "png", theme_ctx=None
+        )
+
+        if plotly_available():
+            for ct in ("bar", "pie", "stacked-bar", "progress"):
+                fig_d = _plotly_figure(tasks, ["status"], ct, theme_ctx=dark_ctx)
+                assert fig_d is not None
+                assert fig_d.layout.paper_bgcolor == "rgba(0,0,0,0)"
+                assert fig_d.layout.plot_bgcolor == "rgba(0,0,0,0)"
+                assert fig_d.layout.font.color == dark_ctx.text
+
+    def test_svg_summary_charts_transparent_and_adapted_while_task_cards_unchanged(self):
+        from doxtr_theme_core import derive_image_theme_context
+
+        from doxtr_doto.charts import generate_summary_charts
+
+        dark_ctx = derive_image_theme_context("dark", "#101820", wcag_level=4.5)
+        tasks = [
+            {"id": "D-1", "status": "open", "priority": "high"},
+            {"id": "D-2", "status": "done", "priority": "low"},
+        ]
+        light_svg = generate_summary_charts(tasks, ["status"], chart_type="bar")
+        dark_svg = generate_summary_charts(tasks, ["status"], chart_type="bar", theme_ctx=dark_ctx)
+        assert "<svg " in dark_svg
+        assert "background:" not in dark_svg.split(">", 1)[0]
+        assert light_svg != dark_svg
+
+    def test_html_auto_emits_dual_summary_charts(self, tmp_path):
+        import pytest
+        from sphinx.application import Sphinx
+
+        pytest.importorskip("doxtr_html_layout_core")
+
+        src = tmp_path / "src"
+        src.mkdir()
+        (src / "conf.py").write_text(
+            """
+extensions = ["doxtr_theme_core", "doxtr_html_layout_core", "doxtr_doto"]
+html_theme = "doxtr_core"
+doxtr_color_scheme = "auto"
+doxtr_chart_engine = "svg"
+""",
+            encoding="utf-8",
+        )
+        (src / "index.rst").write_text(
+            "Doto Dual\n=========\n\n"
+            ".. doto:: Open Task\n   :id: TASK-1\n   :status: open\n\n"
+            ".. doto:: Done Task\n   :id: TASK-2\n   :status: done\n\n"
+            ".. doto-summary::\n   :show-chart: true\n   :chart-type: bar\n",
+            encoding="utf-8",
+        )
+        out = tmp_path / "out"
+        app = Sphinx(str(src), str(src), str(out), str(tmp_path / "dt"), "html")
+        app.build(force_all=True)
+        assert app.statuscode == 0
+        html = (out / "index.html").read_text(encoding="utf-8")
+        assert "doxtr-img-light" in html
+        assert "doxtr-img-dark" in html

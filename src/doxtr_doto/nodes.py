@@ -2058,37 +2058,74 @@ def visit_doto_summary_node_html(self: HTML5Translator, node: doto_summary_node)
         self.body.append(chart_html)
 
 
+def _call_with_optional_theme(fn: Any, *args: Any, theme_ctx: Any = None, **kwargs: Any) -> Any:
+    """Call *fn*, passing ``theme_ctx`` only when its signature accepts it."""
+    if theme_ctx is not None:
+        import inspect
+
+        try:
+            sig = inspect.signature(fn)
+            if "theme_ctx" in sig.parameters or any(
+                p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+            ):
+                kwargs["theme_ctx"] = theme_ctx
+        except (TypeError, ValueError):
+            pass
+    return fn(*args, **kwargs)
+
+
 def _render_summary_chart_html(
     self: HTML5Translator,
     tasks: list[DotoTask],
     group_by: list[str],
     chart_type: str,
 ) -> str:
-    """Render summary charts for HTML, honoring the ``doto_chart_engine`` config.
-
-    When ``doto_chart_engine`` is ``plotly`` and plotly/kaleido are available, a
-    static PNG is written into the build output's ``_static`` directory and an
-    ``<img>`` tag is returned. Otherwise (engine ``svg``, or plotly/kaleido
-    unavailable, or export failure) this falls back to the built-in inline SVG
-    charts so the build never breaks (Feature 7).
-
-    Args:
-        self: HTML5Translator instance.
-        tasks: Filtered tasks to chart.
-        group_by: Group-by fields.
-        chart_type: Requested chart type.
-
-    Returns:
-        HTML string for the chart(s).
-    """
-    from doxtr_doto.charts import (
-        generate_summary_charts,
-        generate_summary_charts_plotly_html,
-    )
+    """Render summary charts for HTML, honoring the ``doto_chart_engine`` config."""
+    from doxtr_doto import charts
     from doxtr_doto.config import get_config
 
     app = getattr(self.builder, "app", None)
     engine = get_config(app, "chart_engine") if app is not None else "svg"
+
+    mark_image_native_handled: Any = None
+    resolve_active_image_theme_context: Any = None
+    resolve_image_theme_contexts: Any = None
+    should_emit_dual_theme_images: Any = None
+    try:
+        from doxtr_theme_core import (
+            mark_image_native_handled as _mark_image_native_handled,
+        )
+        from doxtr_theme_core import (
+            resolve_active_image_theme_context as _resolve_active_image_theme_context,
+        )
+        from doxtr_theme_core import (
+            resolve_image_theme_contexts as _resolve_image_theme_contexts,
+        )
+        from doxtr_theme_core import (
+            should_emit_dual_theme_images as _should_emit_dual_theme_images,
+        )
+
+        mark_image_native_handled = _mark_image_native_handled
+        resolve_active_image_theme_context = _resolve_active_image_theme_context
+        resolve_image_theme_contexts = _resolve_image_theme_contexts
+        should_emit_dual_theme_images = _should_emit_dual_theme_images
+    except ImportError:
+        pass
+
+    config = (
+        getattr(app, "config", None) if app is not None else getattr(self.builder, "config", None)
+    )
+    dual = bool(
+        config is not None
+        and should_emit_dual_theme_images is not None
+        and should_emit_dual_theme_images(self.builder, config)
+    )
+    light_ctx = dark_ctx = active_ctx = None
+    if config is not None:
+        if dual and resolve_image_theme_contexts is not None:
+            light_ctx, dark_ctx = resolve_image_theme_contexts(config)
+        elif resolve_active_image_theme_context is not None:
+            active_ctx = resolve_active_image_theme_context(config)
 
     if engine == "plotly":
         import os
@@ -2096,13 +2133,80 @@ def _render_summary_chart_html(
         outdir = getattr(self.builder, "outdir", None)
         if outdir is not None:
             static_dir = os.path.join(str(outdir), "_static")
-            html = generate_summary_charts_plotly_html(tasks, group_by, chart_type, static_dir)
-            if html is not None:
-                _record_chart_image(app, static_dir, tasks, group_by, chart_type)
-                return html
+            if dual and light_ctx is not None and dark_ctx is not None:
+                light_html = _call_with_optional_theme(
+                    charts.generate_summary_charts_plotly_html,
+                    tasks,
+                    group_by,
+                    chart_type,
+                    static_dir,
+                    theme_ctx=light_ctx,
+                )
+                dark_html = _call_with_optional_theme(
+                    charts.generate_summary_charts_plotly_html,
+                    tasks,
+                    group_by,
+                    chart_type,
+                    static_dir,
+                    theme_ctx=dark_ctx,
+                )
+                if light_html is not None and dark_html is not None:
+                    _record_chart_image(
+                        app, static_dir, tasks, group_by, chart_type, theme_ctx=light_ctx
+                    )
+                    _record_chart_image(
+                        app, static_dir, tasks, group_by, chart_type, theme_ctx=dark_ctx
+                    )
+                    return (
+                        f'<div class="doxtr-img-light">{light_html}</div>'
+                        f'<div class="doxtr-img-dark">{dark_html}</div>'
+                    )
+            else:
+                html = _call_with_optional_theme(
+                    charts.generate_summary_charts_plotly_html,
+                    tasks,
+                    group_by,
+                    chart_type,
+                    static_dir,
+                    theme_ctx=active_ctx,
+                )
+                if html is not None:
+                    fname = _record_chart_image(
+                        app, static_dir, tasks, group_by, chart_type, theme_ctx=active_ctx
+                    )
+                    if app is not None and mark_image_native_handled is not None and fname:
+                        mark_image_native_handled(app, fname)
+                    return f'<div class="doxtr-no-dark">{html}</div>'
         # Fall through to SVG on any unavailability/failure.
 
-    return generate_summary_charts(tasks, group_by, chart_type=chart_type)
+    if dual and light_ctx is not None and dark_ctx is not None:
+        light_svg = _call_with_optional_theme(
+            charts.generate_summary_charts,
+            tasks,
+            group_by,
+            chart_type=chart_type,
+            theme_ctx=light_ctx,
+        )
+        dark_svg = _call_with_optional_theme(
+            charts.generate_summary_charts,
+            tasks,
+            group_by,
+            chart_type=chart_type,
+            theme_ctx=dark_ctx,
+        )
+        return (
+            f'<div class="doxtr-img-light">{light_svg}</div>'
+            f'<div class="doxtr-img-dark">{dark_svg}</div>'
+        )
+    return str(
+        _call_with_optional_theme(
+            charts.generate_summary_charts,
+            tasks,
+            group_by,
+            chart_type=chart_type,
+            theme_ctx=active_ctx,
+        )
+    )
 
 
 def _record_chart_image(
@@ -2111,33 +2215,27 @@ def _record_chart_image(
     tasks: list[DotoTask],
     group_by: list[str],
     chart_type: str,
-) -> None:
-    """Record a produced plotly chart image path on the app for later cleanup.
-
-    The build-finished handler in ``directives/doto_summary.py`` prunes
-    ``doto-chart-*`` images that were not produced during the build; this
-    registers the absolute path of an image just rendered so it is preserved.
-
-    Args:
-        app: Sphinx application instance (may be None).
-        directory: Directory the image was written into.
-        tasks: Tasks the chart was built from.
-        group_by: Group-by fields.
-        chart_type: Chart type.
-    """
-    if app is None:
-        return
-    import os
-
+    *,
+    theme_ctx: Any = None,
+    filename: str | None = None,
+) -> str | None:
+    """Record a produced plotly chart image path on the app for later cleanup."""
     from doxtr_doto.charts import _chart_filename
 
-    filename = _chart_filename(tasks, group_by, chart_type, "png")
-    abspath = os.path.abspath(os.path.join(directory, filename))
+    resolved_name = filename or _call_with_optional_theme(
+        _chart_filename, tasks, group_by, chart_type, "png", theme_ctx=theme_ctx
+    )
+    if app is None:
+        return resolved_name
+    import os
+
+    abspath = os.path.abspath(os.path.join(directory, resolved_name))
     produced = getattr(app, "_doto_chart_images", None)
     if produced is None:
         produced = set()
         app._doto_chart_images = produced
     produced.add(abspath)
+    return resolved_name
 
 
 def _calculate_group_stats(tasks: list[DotoTask], field: str) -> dict[str, int]:
@@ -2261,10 +2359,7 @@ def _emit_summary_chart_latex(
     """
     import os
 
-    from doxtr_doto.charts import (
-        generate_summary_charts_latex,
-        render_plotly_chart_image,
-    )
+    from doxtr_doto import charts
     from doxtr_doto.config import get_config
 
     app = getattr(self.builder, "app", None)
@@ -2274,16 +2369,42 @@ def _emit_summary_chart_latex(
     if app is not None and engine == "plotly":
         outdir = getattr(self.builder, "outdir", None)
         if outdir is not None:
-            # LaTeX resolves \includegraphics paths relative to the build
-            # outdir; write the image into an _images subdir there so it sits
-            # alongside other figures.
             images_dir = os.path.join(str(outdir), "_images")
-            filename = render_plotly_chart_image(
-                tasks, group_by, chart_type, images_dir, image_format="png"
+            active_ctx = None
+            mark_image_native_handled = None
+            try:
+                from doxtr_theme_core import (
+                    mark_image_native_handled as _mark_native,
+                )
+                from doxtr_theme_core import (
+                    resolve_active_image_theme_context,
+                )
+
+                mark_image_native_handled = _mark_native
+                active_ctx = resolve_active_image_theme_context(getattr(app, "config", None))
+            except ImportError:
+                pass
+            filename = _call_with_optional_theme(
+                charts.render_plotly_chart_image,
+                tasks,
+                group_by,
+                chart_type,
+                images_dir,
+                image_format="png",
+                theme_ctx=active_ctx,
             )
             if filename is not None:
-                _record_chart_image(app, images_dir, tasks, group_by, chart_type)
-                # Use a forward-slash relative path so it works on the LaTeX side.
+                _record_chart_image(
+                    app,
+                    images_dir,
+                    tasks,
+                    group_by,
+                    chart_type,
+                    theme_ctx=active_ctx,
+                    filename=filename,
+                )
+                if mark_image_native_handled is not None:
+                    mark_image_native_handled(app, filename)
                 graphic = f"_images/{filename}"
                 self.body.append(
                     "\n\\begin{center}\n"
@@ -2294,7 +2415,7 @@ def _emit_summary_chart_latex(
         # Fall through to the native-LaTeX chart on any unavailability/failure.
 
     # 2. Native-LaTeX chart (default; no browser/kaleido needed).
-    latex_chart = generate_summary_charts_latex(tasks, group_by, chart_type)
+    latex_chart = charts.generate_summary_charts_latex(tasks, group_by, chart_type)
     if latex_chart:
         self.body.append("\n" + latex_chart + "\n")
     # 3. Otherwise the caller's textual breakdown remains as the final fallback.
